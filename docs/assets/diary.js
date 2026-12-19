@@ -76,7 +76,7 @@
     if (!box) return;
     box.querySelectorAll('textarea,input').forEach(el=>el.value='');
     box.close();
-    box.replaceChildren();
+    box.textContent='';
     box.remove();
   }
   function ask({title='输入口令',description='',create=false,error=''}={}) {
@@ -244,7 +244,7 @@
       actions.append(b);return b;
     }
     function resetButtons() {
-      actions.replaceChildren();alert.textContent='';cancelPrompt=null;
+      actions.textContent='';alert.textContent='';cancelPrompt=null;
     }
     function writing() {
       resetButtons();
@@ -260,14 +260,14 @@
       input.spellcheck=false;input.autocomplete='off';
       input.placeholder='听完这张唱片，想记住哪一刻？';
       input.value = item?.text || '';
-      body.replaceChildren(input);writing();input.focus();
+      body.textContent='';body.appendChild(input);writing();input.focus();
     }
     function reading() {
       input = null;
       resetButtons();
       const text = document.createElement('p');
       text.textContent = item.text;
-      body.replaceChildren(text);
+      body.textContent='';body.appendChild(text);
       if (text.scrollHeight>text.clientHeight) text.tabIndex=0;
       const time = document.createElement('small');
       time.textContent = new Date(item.at).toLocaleDateString('zh-CN');

@@ -17,7 +17,7 @@
   }
   return row;
  }
- const last = h => h.events.at(-1)?.at || h.date;
+ const last = h => h.events[h.events.length-1]?.at || h.date;
  const track = (x,s) => x.id+':'+s.disc+':'+s.no;
  function finish(state,id,now) {
   check(time(now));
@@ -34,7 +34,7 @@
   else state.ratings[id]=withParts({score,at},parts);
   const h=state.heard[id];
   if(!h)return;
-  const prev=h.events.at(-1), missing=prev.play<h.plays;
+  const prev=h.events[h.events.length-1], missing=prev.play<h.plays;
   const event=withParts({at:missing?null:prev.at,play:h.plays,score},state.ratings[id]?.parts);
   if(missing)h.events.push(event);
   else h.events[h.events.length-1]=event;
@@ -54,8 +54,8 @@
     check(Number.isSafeInteger(play) && play>n && play<=plays && (time(at)||at===null) && (score===null||valid(score)));
     n=play;return withParts({at,play,score},parts);
    });
-   check(!(Object.hasOwn(archive,id)&&Object.hasOwn(v.heard,id)));
-   (Object.hasOwn(archive,id)?out.archivedHeard:out.heard)[id]={date,plays,events};
+   check(!(Object.prototype.hasOwnProperty.call(archive,id)&&Object.prototype.hasOwnProperty.call(v.heard,id)));
+   (Object.prototype.hasOwnProperty.call(archive,id)?out.archivedHeard:out.heard)[id]={date,plays,events};
   }
   for(const [id,t] of Object.entries(v.wish)){
    check(db.has(id) && time(t));
@@ -137,4 +137,4 @@
  const api=Object.freeze({read,merge,finish,rate,last,track,valid});
  if(typeof module==='object' && module.exports)module.exports=api;
  else root.IveCollection=api;
-})(globalThis);
+})(typeof window==='object'?window:globalThis);

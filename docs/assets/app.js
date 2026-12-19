@@ -1,5 +1,5 @@
 'use strict';
-(()=>{
+window.IveStart = function () {
 // 只读取专辑的 id、a、n、tags、y、chapters。分类与推荐不依赖页面或播放器状态。
 const { styleGroups, similarAlbums, relatedReason } = (() => {
   // 单独匹配每个标签，避免把「另类嘻哈」算成另类摇滚，或把「车库摇滚」算成电子乐。
@@ -192,7 +192,7 @@ const { styleGroups, similarAlbums, relatedReason } = (() => {
     let more;
     for (const entry of ranked) {
       if(excludedIDs.has(entry.y.id))continue;
-      if (entry.same) { more ||= entry; continue; }
+      if (entry.same) { if (!more) more = entry; continue; }
       const key = entry.artist || entry.y.id;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -200,7 +200,7 @@ const { styleGroups, similarAlbums, relatedReason } = (() => {
       if (chosen.length >= limit) break;
     }
     // 先推荐不同艺人，同一艺人最多 1 张，并尽量放在第 4 位之后。
-    if (more && (chosen.length < limit || more.score >= chosen.at(-1).score)) {
+    if (more && (chosen.length < limit || more.score >= chosen[chosen.length - 1].score)) {
       const rank = chosen.filter(m => m.score > more.score).length;
       chosen.splice(Math.max(3, rank), 0, more);
     }
@@ -211,7 +211,13 @@ const { styleGroups, similarAlbums, relatedReason } = (() => {
 
 
 const ink={"back":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20.5 12h-17M10 5.5 3.5 12l6.5 6.5\"/></svg>","bookmark":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linejoin=\"round\"><path d=\"M5.5 3.2h13v17.6L12 16.25l-6.5 4.55Z\"/></svg>","change":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.4 9a9.1 9.1 0 0 1 16.9-.6l.55 1.4M21 4.5v5.3h-5.3M20.6 15a9.1 9.1 0 0 1-16.9.6l-.55-1.4M3 19.5v-5.3h5.3\"/></svg>","check":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m4 12 5.25 5.25L20 6.5\"/></svg>","disc":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 36 36\" width=\"36\" height=\"36\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.35\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"18\" cy=\"18\" r=\"15.9\"/><path d=\"M5.35 19.25A12.7 12.7 0 0 1 16.2 5.43M8.65 17.05A9.5 9.5 0 0 1 15 9.12M30.65 16.75A12.7 12.7 0 0 1 19.8 30.57M27.35 18.95A9.5 9.5 0 0 1 21 26.88\"/><circle cx=\"18\" cy=\"18\" r=\"5.45\"/><circle cx=\"18\" cy=\"18\" r=\"1.42\" stroke=\"none\" fill=\"currentColor\"/></svg>","forward":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3.5 12h17M14 5.5l6.5 6.5-6.5 6.5\"/></svg>","search":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10.4\" cy=\"10.4\" r=\"7.25\"/><path d=\"m15.7 15.7 5.4 5.4\"/></svg>","sleeve":"<svg aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" width=\"208\" height=\"140\" viewBox=\"0 0 208 140\" fill=\"none\" stroke=\"#2e2b26\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n<g stroke-width=\".82\"><path d=\"M13 121q38-7 95-5m-77 8q22-3 87-6m-56 7q21-3 88-5m-30-3 42-.7\" opacity=\".59\"/></g>\n<g transform=\"rotate(-6 104 70)\">\n<path d=\"M27 13 133 19l-4 109-110-8Z\" fill=\"#f1eee7\" stroke-width=\"1.55\"/>\n<path d=\"m23 119 3-86 5-10m-3 93 2-76m3 37-1 42 68 5m12-102 15 2\" stroke-width=\".9\"/>\n<circle cx=\"139\" cy=\"67\" r=\"51\" fill=\"#23211f\" stroke=\"#23211f\" stroke-width=\"1.6\"/>\n<g stroke=\"#fcfaf5\" fill=\"none\"><circle cx=\"139\" cy=\"67\" r=\"49.80\" stroke-width=\"0.85\" opacity=\"0.88\"/><circle cx=\"139\" cy=\"67\" r=\"47.72\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"45.64\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"43.56\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"41.48\" stroke-width=\"0.85\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"39.40\" stroke-width=\"0.38\" opacity=\"0.88\"/><circle cx=\"139\" cy=\"67\" r=\"37.32\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"35.24\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"33.16\" stroke-width=\"0.85\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"31.08\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"29.00\" stroke-width=\"0.38\" opacity=\"0.88\"/><circle cx=\"139\" cy=\"67\" r=\"26.92\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"24.84\" stroke-width=\"0.85\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"22.76\" stroke-width=\"0.38\" opacity=\"0.53\"/><circle cx=\"139\" cy=\"67\" r=\"20.68\" stroke-width=\"0.38\" opacity=\"0.53\"/><path d=\"M154.5 24.6L145.5 49.3\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M156.3 22.1L146.2 48.4\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M157.2 22.2L146.8 47.6\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M156.9 24.9L147.6 46.8\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M156.3 28.1L148.3 46.1\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M156.7 29.1L149.1 45.3\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M158.3 27.2L147.3 50.0\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M160.5 24.6L148.0 49.3\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M161.8 24.0L148.8 48.5\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M161.5 26.2L149.6 47.8\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M160.5 29.4L150.4 47.1\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M160.4 31.2L151.2 46.5\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M161.8 30.2L149.0 50.9\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M164.3 27.8L149.8 50.3\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M166.0 26.5L150.6 49.6\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M166.0 28.0L151.5 49.0\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M164.8 31.1L152.4 48.4\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M164.0 33.4L153.3 47.8\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M165.0 33.3L150.5 52.0\" stroke-width=\"0.56\" opacity=\".82\"/><path d=\"M167.5 31.3L151.4 51.4\" stroke-width=\"0.22\" opacity=\".82\"/><path d=\"M169.8 29.7L152.3 50.9\" stroke-width=\"0.56\" opacity=\".82\"/></g><circle cx=\"139\" cy=\"67\" r=\"16.2\" fill=\"#fbfaf5\"/><circle cx=\"139\" cy=\"67\" r=\"2.4\" fill=\"#2b2825\" stroke=\"none\"/><path d=\"M130 61q8-9 18-2m-14 16q5 3 11 0\" stroke-width=\"1.3\"/>\n<path d=\"m16 14 107-1.3-.1 44Q116 67 123 76l-.8 46L15 122Z\" stroke-width=\"1.8\" fill=\"#fbfaf6\"/>\n<path d=\"m19 17 100-1m-100 3.5-.4 97M20 119l97-.2M120 20v33m-1 29v32\" stroke-width=\".78\"/>\n<path d=\"M27 27q47-3 82-1l2 73-84 1Z\" stroke-width=\"1.15\"/>\n<path d=\"M28 66q9-10 23-8t24 6 34-7M29 74q11-10 21-9t22 4q21 6 38-6\" stroke-width=\".9\"/>\n<circle cx=\"69\" cy=\"48\" r=\"10\" fill=\"#8b3a3a\" stroke=\"none\"/><path stroke-width=\"0.6\" d=\"M28 75q14 -12 33 -6t47 -4\"/><path stroke-width=\"0.82\" d=\"M29 77q14 -11 33 -6t46 -4\"/><path stroke-width=\"1.04\" d=\"M30 79q14 -10 33 -6t45 -4\"/><path stroke-width=\"0.6\" d=\"M31 81q14 -9 33 -6t44 -4\"/><path stroke-width=\"0.82\" d=\"M28 83q14 -8 33 -6t47 -4\"/><path stroke-width=\"1.04\" d=\"M29 85q14 -7 33 -6t46 -4\"/><path stroke-width=\"0.6\" d=\"M30 87q14 -12 33 -6t45 -4\"/><path stroke-width=\"0.82\" d=\"M31 89q14 -11 33 -6t44 -4\"/><path stroke-width=\"1.04\" d=\"M28 91q14 -10 33 -6t47 -4\"/><path stroke-width=\"0.6\" d=\"M29 93q14 -9 33 -6t46 -4\"/><path stroke-width=\"0.82\" d=\"M30 95q14 -8 33 -6t45 -4\"/><path d=\"M28 107h36m-35 3 19-.2m54-3h7v5h-7z\" stroke-width=\"1.3\"/></g></svg>"};
-const classics=window.LISTENING_CATALOG,editions=window.IVE_MONTHS||[],monthlyAlbums=editions.flatMap(m=>m.albums);
+// Some Android browsers support modern syntax but lack flatMap and newer built-ins.
+function flattenBy(list, project){
+ const result=[];
+ for(const item of list) for(const value of project(item)) result.push(value);
+ return result
+}
+const classics=window.LISTENING_CATALOG,editions=window.IVE_MONTHS||[],monthlyAlbums=flattenBy(editions,m=>m.albums);
 const records=classics.concat(monthlyAlbums),byId=new Map(records.map(x=>[x.id,x])),get=id=>byId.get(id),
  page=document.querySelector('#page'),book=document.querySelector('#book'),notice=document.querySelector('#notice');
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -728,7 +734,8 @@ function completeAlert(x){
 function safetyPanel(){
  return '<details class="savePanel"><summary>备份与恢复</summary><p>记录仅在这个浏览器中保存。加密备份包含已听、想听、个人专题、评分、分项评分、重听记录、喜欢的单曲和听后记。支持导入旧版备份。换网址或设备前请先导出。</p><div class="safety"><div><button data-act="export">导出记录</button><button data-act="import">导入记录</button></div></div></details>'
 }
-const capsules={...window.IVE_DATA.capsules,...Object.fromEntries(monthlyAlbums.map(x=>[x.id,x.copy]))};
+const capsules={...window.IVE_DATA.capsules};
+for(const x of monthlyAlbums)capsules[x.id]=x.copy;
 let extended;
 const journal=window.IVE_DATA.journal;
 const guides={"apple":{"title":"Apple Music 百佳","link":"https://100best.music.apple.com/us"},"rs":{"title":"滚石五百佳","link":"https://au.rollingstone.com/music/music-lists/best-albums-of-all-time-32520/"},"nme":{"title":"NME 百强","link":"https://www.nme.com/photos/the-500-greatest-albums-of-all-time-100-1-1426116"},"pf60":{"title":"Pitchfork 六十年代","link":"https://pitchfork.com/features/lists-and-guides/the-200-best-albums-of-the-1960s/"},"pf80":{"title":"Pitchfork 八十年代","link":"https://pitchfork.com/features/lists-and-guides/the-200-best-albums-of-the-1980s/"},"pf90":{"title":"Pitchfork 九十年代","link":"https://pitchfork.com/features/lists-and-guides/the-best-albums-of-the-1990s/"},"pf10":{"title":"Pitchfork 2010 年代","link":"https://pitchfork.com/features/lists-and-guides/the-200-best-albums-of-the-2010s/"}};
@@ -779,7 +786,7 @@ function matchedList(x,limit=6){
 }
 function recommended(x){
  let selection=matchedList(x);
- return '<div class="rack suggestions">'+selection.map((y,i)=>block(y,route.startsWith("album/")?i+6:i).replace('</a><button','<span class="kin">'+E(relatedReason(x,y).replace(/^(两张都归入|同属)「(.+)」$/,'$2').replace('同一艺人的另一张专辑','同一艺人')).replaceAll('/',' · ')+'</span></a><button')).join('')+'</div>'
+ return '<div class="rack suggestions">'+selection.map((y,i)=>block(y,route.startsWith("album/")?i+6:i).replace('</a><button','<span class="kin">'+E(relatedReason(x,y).replace(/^(两张都归入|同属)「(.+)」$/,'$2').replace('同一艺人的另一张专辑','同一艺人')).replace(/\//g,' · ')+'</span></a><button')).join('')+'</div>'
 }
 const chapterInfo=[{"name":"摇滚创世纪"},{"name":"专辑艺术的觉醒"},{"name":"影像与奇观"},{"name":"真实的重量"},{"name":"数字裂痕"},{"name":"单曲时代的专辑"},{"name":"隔离时期的歌声"},{"name":"即兴的哲学"},{"name":"机器作为乐器"},{"name":"亲密的与手工的"},{"name":"身体的智慧"},{"name":"翻译即创造"},{"name":"全球与地方"},{"name":"我们自己的声音"}];
 const spotChapters=new Map([["r235",1],["r500",2],["r721",3],["r901",4],["r1279",5],["r1407",6],["r1578",7],["r255",8],["r1195",9],["r1291",10],["r447",11],["r1924",12],["r2000",13],["r2187",14]]);
@@ -806,7 +813,7 @@ function openTheme(x){
 }
 // 独立月刊。曲目和收藏与主曲库共用同一套编号。
 function monthRange(m){
- const day=d=>'<time datetime="'+E(d)+'">'+E(d.replaceAll('-','.'))+'</time>';
+ const day=d=>'<time datetime="'+E(d)+'">'+E(d.replace(/-/g,'.'))+'</time>';
  return '<span class="monthRange">'+day(m.start)+' — '+day(m.end)+'</span>'
 }
 function monthBack(x){
@@ -865,7 +872,7 @@ function home(){
  const resume=homeTrail();
  page.innerHTML='<section class="lead"><div class="coverSide"><a href="'+href(x)+'" aria-label="查看 '+E(x.n)+' 的曲目">'+cover(x,true,true)+'</a></div>'+
  '<div class="leadText"><div class="eyebrow"><span>今日<em>推荐</em></span><time datetime="'+dateKey()+'">'+dateLabel+'</time></div>'+
- '<h1 data-cjk="'+(/[一-龥]/.test(x.n))+'" class="'+(x.n.length>26?'long':(x.n.length>15||x.n.replace(/[一-龥]/g,'aa').length>13?'medium':''))+'"><a href="'+href(x)+'">'+E(x.n).replaceAll("'",'’').replaceAll('&#39;','’')+'</a></h1><p class="who" data-cjk="'+(/[一-龥]/.test(x.a))+'">'+E(x.a)+'<span>'+x.y+'</span></p>'+
+ '<h1 data-cjk="'+(/[一-龥]/.test(x.n))+'" class="'+(x.n.length>26?'long':(x.n.length>15||x.n.replace(/[一-龥]/g,'aa').length>13?'medium':''))+'"><a href="'+href(x)+'">'+E(x.n).replace(/'|&#39;/g,'’')+'</a></h1><p class="who" data-cjk="'+(/[一-龥]/.test(x.a))+'">'+E(x.a)+'<span>'+x.y+'</span></p>'+
  '<p class="linecopy">'+typesetLead(x)+'</p>'+
  '<div class="actions"><a class="cta" href="'+href(x)+'">看曲目'+ink.forward+'</a>'+wishButton(x)+'<button class="ivSwap" data-act="next">'+ink.change+'换一张</button></div>'+
  (resume?'<div class="heroBottom">'+resume+'</div>':'')+'</div></section>'+
@@ -881,7 +888,10 @@ function about(){
 }
 // Search-only character folding. Displayed titles and platform queries stay intact.
 const hanSearch=new Map([..."並亂亞伕佈佔併來侶侷係個們倖倣倫偉側傑傘備傢傳傷傾僅僕價儀儂儅儘償優儸兒內兩冊凈凱別刪則剋剎剛創劃劇劉劍勁動務勝勞勢勣勵勸匯區協卻厭參吋吳呂呎員唄唸問啞啟啣喚喪喫喬單嗎嘗噁噓噴噸噹嚮嚴囉囌國圍園圓圖團埡執堅報場塊塗塵墮墻壇壓壞夠夢夾奧奪妳婦婭媽嬌孃孫學宮實寧審寫寬寵寶將專尋對導層屬岡島峽嵒巖師帶幣幫幹幾庫廁廠廢廣廳張強彆彈彊彌彎彙彿徑從復徬恆恥悅悵惡惱愛慄慇態慘慣慮慶憂憊憑憤憶懇應懞懲懶懷懸懺懼戀戰戲扺抆挶捨捲掃掛採揚換揹搆損搖搶撐撫擁擇擊擋擔據擠擬擴擺攏攷敗敘敵數斷旂時晝暉暘暢暫暸曆曇曖書會朮東條楊楓業極榦榮槃構槍樂樑樓標樣樸樹樺橋機檔檢檯檸檻櫃欄權歐歡歲歷歸殘殺殼毀毬氣氾汍汎決沒沖浬涼淚淨淺減測湊湯準溫滅滯滾滿漢漸漿潑潔潛潤澀澤濃濛濟濱瀟瀧瀰灑灘灣為烏無煩熱燄燈燒燬爛爭爺爾牆牴牽狀猶獄獎獨獲獵獸獻玆珮現瑣瑪環瓊甦畢畫異當疊痠瘋療癥癮發盜盡監盤盧眾睏瞞瞭矇砲硃確碼磚磯礎礙礫祇祐祕禮禰禱稜種稱穀穌積穩穫窮竅竇竊競筆箇箏節範篠篤簡簽籃籐籤粵糰糲糾紀約紅紋納紐純紙級細終絃組結絕絡給絨統絲經綜綠綢維網綴綵綺綻緊緒線緣編緩練緻縣縫縯總績繃織繞繩繪繫繼續纍纏纔罰罷羅義習耑聖聞聯聰聲職聽聾肅脣脩脫腦腳膠膩膽臉臟臥臨臺與興舉舊艦艷茲莊莖華萊萬葉著葯蒼蓋蓮蔣蕎蕭薑薔薦薩藍藝藥蘇蘭處虛號螞螢蟲蟻蠅術衛衝衹裏補裝裡製複褲襬襯襲覈見規視親覺觀觸訂計訊討託記訪設許訴註証評詞詠詢試詩話該誇誌認誕誘語誠誡誤說誰課調談請諒論諭諸諾謀謂謊謙講謝謠證識譜譟議護譽讀變讓讚豐豔豬貓貝貞負貢貫責買費貼資賈賓賜賞賡賢質賬賴賽贅贈贊贖贛趕趙跡跼踫躍車軋軌軍軟軸較載輔輕輝輟輩輪輯轉辦辭辯農迴這連週進遊運過達違遙遜遞遠適遲遷選遺邁還邊郃郵鄉鄧鄭鄰鄺醜醫醬釀釋釘釦鈞鈣鈴鈺鉆鉗鉤銀銅銘銜銷銹鋒鋪鋼錄錘錢錨錯錶鍊鍵鎔鎗鎧鎮鏈鏡鏽鐘鐵鑑鑒鑽長門閃閉開閑閒間閤闆闊關阨陣陰陳陽隊階隕際隨險隱隻雖雙雜雞離難雲電霧靈靜鞦韆韋韓韻響頂項順須頌預頒頓頗領頤頭頻顆題額願顛類顧顫顯風颱颺飄飛飯飽飾餓餘館饒馬馭馴駐駒駕騰騷驅驗驚骯髒體髮鬆鬚鬧魚魯鮑鮮鱗鳥鳳鳴鴉鴿鵝鶴鷗鷹鹽麗麥麵麼黃點鼕齊齒齡齣龍龔"].map((ch,i)=>[ch,"并乱亚夫布占并来侣局系个们幸仿伦伟侧杰伞备家传伤倾仅仆价仪侬当尽偿优罗儿内两册净凯别删则克刹刚创划剧刘剑劲动务胜劳势积励劝汇区协却厌参寸吴吕尺员呗念问哑启衔唤丧吃乔单吗尝恶嘘喷吨当向严罗苏国围园圆图团垭执坚报场块涂尘堕墙坛压坏够梦夹奥夺你妇娅妈娇娘孙学宫实宁审写宽宠宝将专寻对导层属冈岛峡岩岩师带币帮干几库厕厂废广厅张强别弹强弥弯汇佛径从复旁恒耻悦怅恶恼爱栗殷态惨惯虑庆忧惫凭愤忆恳应蒙惩懒怀悬忏惧恋战戏抵擦局舍卷扫挂采扬换背构损摇抢撑抚拥择击挡担据挤拟扩摆拢考败叙敌数断旗时昼晖阳畅暂了历昙暧书会术东条杨枫业极干荣盘构枪乐梁楼标样朴树桦桥机档检台柠槛柜栏权欧欢岁历归残杀壳毁球气泛丸泛决没冲里凉泪净浅减测凑汤准温灭滞滚满汉渐浆泼洁潜润涩泽浓蒙济滨潇泷弥洒滩湾为乌无烦热焰灯烧毁烂争爷尔墙抵牵状犹狱奖独获猎兽献兹佩现琐玛环琼苏毕画异当叠酸疯疗症瘾发盗尽监盘卢众困瞒了蒙炮朱确码砖矶础碍砾只佑秘礼祢祷棱种称谷稣积稳获穷窍窦窃竞笔个筝节范筱笃简签篮藤签粤团粝纠纪约红纹纳纽纯纸级细终弦组结绝络给绒统丝经综绿绸维网缀彩绮绽紧绪线缘编缓练致县缝演总绩绷织绕绳绘系继续累缠才罚罢罗义习端圣闻联聪声职听聋肃唇修脱脑脚胶腻胆脸脏卧临台与兴举旧舰艳兹庄茎华莱万叶着药苍盖莲蒋荞萧姜蔷荐萨蓝艺药苏兰处虚号蚂萤虫蚁蝇术卫冲只里补装里制复裤摆衬袭核见规视亲觉观触订计讯讨托记访设许诉注证评词咏询试诗话该夸志认诞诱语诚诫误说谁课调谈请谅论谕诸诺谋谓谎谦讲谢谣证识谱噪议护誉读变让赞丰艳猪猫贝贞负贡贯责买费贴资贾宾赐赏赓贤质账赖赛赘赠赞赎赣赶赵迹局碰跃车轧轨军软轴较载辅轻辉辍辈轮辑转办辞辩农回这连周进游运过达违遥逊递远适迟迁选遗迈还边合邮乡邓郑邻邝丑医酱酿释钉扣钧钙铃钰钻钳钩银铜铭衔销锈锋铺钢录锤钱锚错表链键熔枪铠镇链镜锈钟铁监鉴钻长门闪闭开闲闲间合板阔关厄阵阴陈阳队阶陨际随险隐只虽双杂鸡离难云电雾灵静秋千韦韩韵响顶项顺须颂预颁顿颇领颐头频颗题额愿颠类顾颤显风台扬飘飞饭饱饰饿余馆饶马驭驯驻驹驾腾骚驱验惊肮脏体发松须闹鱼鲁鲍鲜鳞鸟凤鸣鸦鸽鹅鹤鸥鹰盐丽麦面麽黄点冬齐齿龄出龙龚"[i]]));
-const short=s=>s.replace(/[\u3400-\u9fff]/g,ch=>hanSearch.get(ch)||ch).normalize('NFKD').toLowerCase().replace(/[\s\p{P}\p{M}]/gu,'');
+let searchNoise;
+try{searchNoise=new RegExp('[\\s\\p{P}\\p{M}]','gu')}
+catch{searchNoise=/[\s!-/:-@[-\x60{-~\u0300-\u036f\u2000-\u206f\u3000-\u303f，。？！：；]/g}
+const short=s=>s.replace(/[\u3400-\u9fff]/g,ch=>hanSearch.get(ch)||ch).normalize('NFKD').toLowerCase().replace(searchNoise,'');
 const hay=new Map(),songIndex=new Map();
 let nextIndex=0,searchScheduled=false;
 function fillIndex(n){
@@ -920,7 +930,7 @@ const modes=['all','new','done','wish'],labels=['全部','未听','已听','想�
 let filter='all',term='',chapter='',tag='',period='',display=36,group='',fold='';
 const groups=['R&B 与灵魂','流行','摇滚','爵士与融合','嘻哈与说唱','电子与舞曲','独立与另类','民谣与唱作','放克与迪斯科','迷幻与前卫','氛围与实验','朋克与新浪潮','硬摇滚与金属','雷鬼与世界音乐'];
 const groupMap=new Map(records.map(x=>[x.id,styleGroups(x)]));
-const tags=new Map(records.flatMap(x=>x.tags).map(t=>[t,t.split('/')[0]]));
+const tags=new Map(flattenBy(records,x=>x.tags).map(t=>[t,t.split('/')[0]]));
 let sortBy=0;
 const orders=[['收录顺序',null],['年代从新到旧',(a,b)=>b.y-a.y],['年代从早到晚',(a,b)=>a.y-b.y],['艺人名称',(a,b)=>a.a.localeCompare(b.a,'zh-CN')]];
 function filters(list=records){
@@ -933,14 +943,14 @@ document.addEventListener('change',ev=>{
 });
 let sourceFilter='';
 const fields=['group','tag','period','chapter','guide'];
-const tagCompare=new Intl.Collator('zh-CN').compare;
+const tagCompare=window.Intl&&Intl.Collator?new Intl.Collator('zh-CN').compare:(a,b)=>a.localeCompare(b);
 const sortedTags=[...tags].sort((a,b)=>tagCompare(a[1],b[1]));
 function facets(){
  const yearMin=Math.floor(Math.min(...records.map(x=>Number(x.y)))/10);
  const yearMax=Math.floor(Math.max(...records.map(x=>Number(x.y)))/10);
  const decades=Array.from({length:yearMax-yearMin+1},(_,i)=>[String(yearMax-i),(yearMax-i)*10+' 年代']);
  const chapters=chapterInfo.map((v,i)=>[String(i+1),v.name]).concat([['series','R&B 专题']]);
- const possible=new Set(records.filter(x=>!group||groupMap.get(x.id).includes(group)).flatMap(x=>x.tags));
+ const possible=new Set(flattenBy(records.filter(x=>!group||groupMap.get(x.id).includes(group)),x=>x.tags));
  const genres=sortedTags.filter(([t])=>possible.has(t));
  const sources=Object.entries(guides).filter(([k])=>creditsByAlbum.has(k)).map(([k,g])=>[k,g.title]);
  const data={group:['全部风格',groups.map(g=>[g,g]),group],tag:['细分曲风',genres,tag],period:['年代',decades,period],chapter:['篇章',chapters,chapter],guide:['榜单',sources,sourceFilter]};
@@ -1138,7 +1148,7 @@ function defaultShelf(){
  const available={done:Object.keys(state.heard).length,wish:Object.keys(state.wish).length,
   rated:Object.keys(state.ratings).length,liked:Object.keys(state.likes).length,notes:!!state.vault};
  const selected=readChoice('shelf');
- if(Object.hasOwn(available,selected)&&available[selected])return selected;
+ if(Object.prototype.hasOwnProperty.call(available,selected)&&available[selected])return selected;
  return Object.keys(available).find(k=>available[k])||'done'
 }
 let shelfMode=defaultShelf();
@@ -1266,10 +1276,15 @@ function closeRate(focus=false){
  dlg.close();dlg.remove();
  if(focus&&launch?.isConnected)launch.focus({preventScroll:true})
 }
+// An edit must not share the previous play history with Undo.
+function copyListen(h){
+ return {...h,events:h.events.map(e=>e.parts?{...e,parts:e.parts.slice()}:{...e})}
+}
 function openRate(x,automatic=false,message=''){
  if(!x||document.querySelector('dialog.quickRate'))return;
  const previous=points(x),known=previous!==undefined;
- const replay=heard(x)?.plays>1&&heard(x).events.at(-1)?.score==null;
+ const plays=heard(x);
+ const replay=plays?.plays>1&&plays.events[plays.events.length-1]?.score==null;
  const form=document.createElement('form');form.className='rateForm';form.noValidate=true;
  const dialog=document.createElement('dialog');
  dialog.className='quickRate'+(automatic?' justHeard':'');dialog.setAttribute('aria-labelledby','rateQuestion');
@@ -1320,7 +1335,7 @@ function openRate(x,automatic=false,message=''){
    }
   }
   const old=state,next={...state,heard:{...state.heard},ratings:{...state.ratings}};
-  if(heard(x))next.heard[x.id]=structuredClone(heard(x));
+  if(heard(x))next.heard[x.id]=copyListen(heard(x));
   C.rate(next,x.id,value,Date.now(),parts);
   if(!applySnapshot(next)){warn.textContent='暂时无法保存，请检查本地存储。';warn.hidden=false;return}
   undo=old;closeRate();
@@ -1404,7 +1419,7 @@ function axisExplain(panel,idx,show){
  toggle.lastElementChild.textContent=show?'−':'＋';
  toggle.dataset.axOpen=idx;
  box.hidden=!show;
- if(!show){box.replaceChildren();return}
+ if(!show){box.textContent="";return}
  const more=({"r768":{"12":["《Treasure》里有些段落纯以元音吟唱，部分词句也没有可靠文本。这里保留演唱评价，暂不判断全辑的词作。","乐队档案","https://cocteautwins.com/chapter-four.html"]},"r1780":{"12":["本站收录的版本含原曲和加唱版本。器乐与即兴人声占了相当篇幅，尚不足以判断整张的词作。","收录版本","https://music.apple.com/us/album/immunity/1688995695"]},"r2284":{"9":["目前只有关于创作与编排的材料，还不能判断英文版整张的收音与动态。"],"10":["不同录制版本的空间感不能互相替代。英文版全辑的声部平衡尚待核听。"],"12":["从中文到英文，创作者重写了部分意象，远行的经验在另一种语言里有了新的篇幅。","乐队访谈","https://noctismag.com/music/catching-up-with-mola-oddity/"],"15":["双语创作带来了跨语言的听众与行业回应，长期影响仍有待观察。","奖项记录","https://freshmusic.sg/2025/06/20/fma18win/"]},"a1322069305":{"12":["有演唱的曲子与人声采样交织在一起。目前能核实演唱者，尚缺可逐曲校对的歌词。","唱片署名","https://factoryrecords.org/cerysmatic/facd244.php"]},"r546":{"10":["这里参照伊基·波普的混音。吉他与鼓紧贴在一起，冲击很强，密集处的余地也相对少。","版本说明","https://iggyandthestoogesmusic.com/news/iggy-the-stooges-raw-power-50th-anniversary-legacy-edition-out-today/"]},"r892":{"12":["《Pitch the Baby》与《Iceblink Luck》把初为人母的经验写进断续可辨的言语里。","乐队回顾","https://cocteautwins.com/press-and-news/2020/09/17/30-years-in-heaven-or-las-vegas/"]},"r997":{"10":["《Columbia》里的磁带延迟在拍与拍之间加出新的脉冲，鼓和贝斯变得更有厚度。","混音师访谈","https://recordingyourmusic.blogspot.com/2016/07/owen-morris-on-mixing-definitely-maybe.html"]},"r261":{"12":["内页的诗也写进了终章。听《Psalm》的萨克斯，长短句和停顿都可沿着原诗的音节去读。","美国国会图书馆","https://www.loc.gov/static/programs/national-recording-preservation-board/documents/Coltrane.pdf"]},"a487155859":{"12":["《The Story of a Soldier》在器乐为主的配乐中保留了一段士兵的歌，歌词给战场添了普通人的声音。","作品署名","https://musicbrainz.org/release/80e242d1-8e3e-443f-a7b6-aa6b5191700f"]},"a1452634824":{"12":["《The Tale》里，词句的排列和人声的角色变化合在一起，听起来像一个人正边想边改口。","作曲家访谈","https://onbeing.org/programs/meredith-monk-archaeologist-of-the-human-voice/"]}})[x.id]?.[idx];
  const specific=x.feature?.ratings[idx].reason?.replace(/[；，。][^；，。]*锚点。?$/,'。')||more?.[0];
  const level=v=>v==='.'?'这张作品没有可单独评价的'+(idx===11?'主唱或合唱':idx===12?'歌词':idx===13?'多首曲目排序':a[0])+'。这条轴留空，不计低分。':v==='?'?'现有资料还不足以作出判断，暂时留空。':folio16.meanings[folio16.ranks.indexOf(v)];
@@ -1787,8 +1802,8 @@ const routePlan=[{"slug":"soul","chapters":[{"title":"福音的应答，情歌�
 const programs=new Map(), issueRoute=new Map();
 for(const {slug,chapters} of routePlan){
  const t=trails.find(item=>item.slug===slug);
- const list=chapters.flatMap(ch=>ch.issues.map(byNumber));
- const ids=[...new Set(list.flatMap(z=>z.picks.map(([id])=>id)))];
+ const list=flattenBy(chapters,ch=>ch.issues.map(byNumber));
+ const ids=[...new Set(flattenBy(list,z=>z.picks.map(([id])=>id)))];
  const program={t,chapters,list,ids};
  programs.set(slug,program);
  list.forEach((z,index)=>issueRoute.set(z.no,{program,index}));
@@ -1993,6 +2008,7 @@ function ensurePart(name){
      if(!window.IVE_REVIEWS?.folio16)throw Error(name);
      ({extended,folio16}=window.IVE_REVIEWS);
     }
+    if(name==='press'&&(!window.IV_PRESS?.albums||!window.IV_PRESS?.sources))throw Error(name);
     if(name==='history'&&!window.IVE_BOOK)throw Error(name);
     resolve()
    }catch(e){loading.delete(name);reject(e)}
@@ -2006,7 +2022,14 @@ function ensurePart(name){
 function partsFor(v){
  if(v==='album'&&get(route.split('/')[1])?.month)return [];
  if(v==='shelf'&&shelfMode==='liked'&&!tracksReady&&Object.keys(state.likes).length)return ['tracks'];
- if(v==='album')return [...(location.protocol==='file:'&&!document.getElementById('ivLocalLabels')?['glyphs']:[]),...(tracksReady?[]:['tracks']),...(folio16?[]:['reviews'])];
+ if(v==='album'){
+  const parts=[];
+  if(location.protocol==='file:'&&!document.getElementById('ivLocalLabels'))parts.push('glyphs');
+  if(!tracksReady)parts.push('tracks');
+  if(!folio16)parts.push('reviews');
+  if(!window.IV_PRESS?.albums||!window.IV_PRESS?.sources)parts.push('press');
+  return parts
+ }
  if(v==='pair'||v==='path')return tracksReady?[]:['tracks'];
  if(v==='archive'||/^s\d+$/.test(v))return archiveReady||window.IVE_BOOK?[]:['history'];
  return []
@@ -2119,7 +2142,7 @@ function change(x,act,origin){
   next.archivedHeard[x.id]=next.heard[x.id];
   delete next.heard[x.id];msg='已移出已听'
  }else if(act==='replay'&&heard(x)){
-  next.heard[x.id]=structuredClone(heard(x));C.finish(next,x.id,Date.now());msg='已记下第 '+next.heard[x.id].plays+' 次收听'
+  next.heard[x.id]=copyListen(heard(x));C.finish(next,x.id,Date.now());msg='已记下第 '+next.heard[x.id].plays+' 次收听'
  }else return;
  if(!applySnapshot(next))return;
  undo=old;
@@ -2172,7 +2195,7 @@ function merge(){
  input.onchange=async()=>{
   try{
    const file=input.files[0];if(!file)return;if(file.size>24000000||readBlocked)throw Error();
-   let v=JSON.parse(await file.text());
+   let v=JSON.parse(await (file.text?file.text():new Response(file).text()));
    if(v?.v===2&&v.format==='Ivealbums'&&diary.isCipher(v.cipher)){
     const pass=await diary.ask({title:'导入加密备份',description:'请输入导出文件时设置的备份口令。',create:false});
     if(!pass)return;
@@ -2182,7 +2205,7 @@ function merge(){
    let songs;
    if(v.v===2&&Object.keys(v.likes||{}).length){
     if(!tracksReady)await ensurePart('tracks');
-    songs=new Set(records.flatMap(x=>x.tracks.map(s=>C.track(x,s))))
+    songs=new Set(flattenBy(records,x=>x.tracks.map(s=>C.track(x,s))))
    }
    const before=state,stamp=lastSaved,incoming=C.read(v,byId,songs);
    const next=C.merge(state,incoming);
@@ -2266,4 +2289,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route==='
 for(const [id,txt] of [["r235","孟菲斯的太阳录音棚里没有空调。1954年夏天，一个名叫埃尔维斯·普雷斯利的19岁卡车司机花了四美元录了两首歌作为给母亲的生日礼物。录音棚老板山姆·菲利普斯在控制室里听到了什么——一个白人男孩的嗓音里住着黑人蓝调的灵魂。两年后，这张处女专辑问世，封面上的年轻人仰天长啸，吉他在手，还不知道自己即将炸开整个二十世纪流行文化的闸门。猫王不是第一个唱摇滚的人，但他是在种族隔离尚未瓦解的五十年代，让\"跨界\"变成身体语言的第一个人。"],["r500","1973年3月，平克·弗洛伊德走进伦敦艾比路录音棚，用九个月时间将录音棚变成了声音实验室。心跳声、收银机的叮当、精神崩溃者的独白——这些不是装饰音效，它们就是音乐本身。《月之暗面》连续741周停留在Billboard专辑榜上，至今保持着人类历史上最畅销专辑之一的纪录。但真正让它不朽的不是销量，而是它回答了\"一个摇滚乐队能走多远\"的问题：从布鲁斯和情歌出发，一路走到关于疯狂、死亡、时间与现代人精神困境的哲学追问。"],["r721","1982年11月，二十四岁的迈克尔·杰克逊交出了《Thriller》。彼时他刚因《Off the Wall》在格莱美受到冷遇而愤怒——他告诉制作人昆西·琼斯：\"下一张，我们要做到没有人能忽视它。\"在洛杉矶西湖录音棚里，两人用了九个月，将每一首歌打磨成精密的声音建筑：Eddie Van Halen在《Beat It》中贡献了一段教科书级的吉他独奏，标题曲请来恐怖片传奇文森特·普莱斯朗诵旁白——一首歌成了一场微型电影。但真正让这张专辑飞升的，是1983年摩城二十五周年晚会上那六分钟。迈克尔戴着一只水晶手套走上舞台，《Billie Jean》的鼓点响起，他向后滑去——仿佛物理定律在他身上暂停了一瞬。全美国在电视机前尖叫。这不是一场演出。这是一个黑人男孩在种族与阶级尚未和解的里根时代，用身体重新定义了\"主流\"的含义。四十余年后，《Thriller》依然是史上最畅销的专辑——它证明了艺术的野心与商业的野心从来不是天然的敌人。"],["r901","1991年秋天，一张封面印着婴儿在水下追逐美元钞票的专辑出现在唱片店的货架上。没有人预料到，《Nevermind》会在几周内把迈克尔·杰克逊从排行榜上挤下来。科特·柯本不关心排行榜——他关心的是青少年那种无处安放的愤怒、对成人世界的不信任、以及想要同时被理解和被遗忘的矛盾欲望。1994年4月，他用一颗子弹结束了自己的生命，二十七岁。但在此之前，他留下了这张专辑：十二首歌，四十二分钟，力道足以将整个摇滚乐的版图从洛杉矶的华丽金属转向西雅图的法兰绒衬衫。它不是关于成功——它是关于不适，而正是因为这种不适太过真实，全世界一千万人买了它。"],["r1279","2006年深秋，二十三岁的伦敦女孩艾米·怀恩豪斯走进纽约布鲁克林的录音棚。制作人马克·荣森给她放了六十年代女子组合Shangri-Las的唱片，然后找来布鲁克林的Dap-Kings乐队——一群忠于摩城时代录音美学的乐手——为她搭建了一座声音的时间机器。于是有了《Back to Black》：开篇第一句\"They tried to make me go to rehab, I said no no no\"，直接成为一种文化基因被刻入英文词典。但把这张专辑仅仅看作一首拒绝戒酒所的宣言，是对它最大的误读。当艾米唱出\"Love Is a Losing Game\"，她的嗓音里有艾拉·费兹杰拉和比莉·哈乐黛的幽魂，却揉进了二十一世纪名人在狗仔镜头前缓慢自毁的全部苍凉。她二十七岁死于酒精中毒，和柯本、乔普林、亨德里克斯和莫里森组成了摇滚乐最不愿提起的那个俱乐部——\"27俱乐部\"。但在此之前，她用三十四分钟证明了一件事：灵魂乐不是一种风格，它关乎一个活生生的人是否愿意把自己的伤口摊在麦克风前面。"],["r1407","2014年8月，密苏里州弗格森市，一名手无寸铁的黑人少年被警察枪杀。当抗议的火焰在全美各地燃起时，肯德里克·拉马尔正在录音棚里完成这张专辑的最后部分——他推翻了原定的发行日期，重写了几段歌词。最终交出的《To Pimp a Butterfly》不是一张关于愤怒的专辑，而是一张关于愤怒如何转化为尊严的专辑。Thundercat用六弦贝斯编织出爵士乐的骨架，Flying Lotus贡献了迷幻电子质感的制作，乔治·克林顿的和声像来自另一个维度的福音。但真正贯穿全专的，是一首反复出现的诗——\"I remember you was conflicted\"——它被一句一句拆开，散布在不同曲目之间，直到最后的《Mortal Man》中完整呈现，并最终指向一个令人窒息的问题：如果纳尔逊·曼德拉活到今天，他是否也会被这个他曾为之奋斗的世界所吞噬？最后三十秒，肯德里克采访了已故的2Pac——用一段从未公开的采访录音——让整张专辑变成了一场跨越时空的对话。他在问前辈：我们还有希望吗？而录音的沉默比任何回答都更震耳。"],["r1578","2022年夏天，碧昂丝交出了一张没有先行单曲、没有预告片、没有任何预警的专辑。封面上的她骑在一匹全息质感的马上——赤裸、发光、不可一世。《Renaissance》的标题暗示这是一场\"文艺复兴\"，但它真正的野心不在于复兴什么，而在于挖掘：挖掘黑人酷儿舞曲文化被主流乐坛遗忘了四十年的一切。她的叔叔约翰尼——一个死于艾滋病的同性恋黑人男性——曾在八十年代纽约的地下俱乐部里为她第一次播放House音乐。这张专辑就是那个时刻的回声。从Grace Jones的采样到Ballroom文化的引用，从九十年代纽瓦克的俱乐部节拍到约翰内斯堡的Amapiano节奏，碧昂丝用十六首无缝衔接的曲目建造了一座声音的档案馆。但这不是一堂历史课——\"You won't break my soul\"这句歌词在隔离刚解封的世界里，成为了一代人的生存宣言。当全世界都在计算感染人数和失业率时，碧昂丝说：站起来，跳舞。快乐从不只是一种奢侈，它是一种反抗。"],["r255","1959年3月2日，迈尔斯·戴维斯带着六位乐手走进纽约哥伦比亚录音棚，没有给他们任何事先排练过的材料。他只是带来了几页写有音阶和旋律草稿的纸，然后说：开始吧。两天之后，《Kind of Blue》完成。这张以调式即兴取代和弦进行的爵士专辑，用一种令人窒息的克制和空间感，重新定义了音乐中的\"少即是多\"。六十多年后，它仍然是所有爵士专辑中最被推荐的第一张——因为它证明了伟大的即兴不是关于你能演奏多少音符，而是关于你能在沉默中听见什么。"],["r1195","1999年9月9日早上9点9分，托马斯·班加尔特正在巴黎的录音棚里调试一台采样器。突然之间，机器爆炸了——火花、烟雾、一个小型的电子末日。当他从医院醒来时，据说他告诉搭档盖-曼努尔：我们不再是人类了，我们是机器人。这个故事很可能是编造的，但机器人头盔从此再也没有摘下。两年后诞生的《Discovery》，表面上是两个法国男孩对七十年代迪斯科和八十年代动漫的深情致敬，内里却是一次关于采样作为艺术形式的哲学论证。他们从数百张被遗忘的旧唱片中挖掘出只持续一秒的片段——一声鼓、一个弦乐短句、一句模糊的和声——然后像拼装乐高一样将它们变成全新的曲子。\"One More Time\"是一首由机器人声演唱的舞池赞歌，却可能是二十一世纪最人性化的音乐宣言：它关于庆祝，关于重复，关于在重复中找到自由。2006年，Daft Punk在科切拉音乐节的金字塔舞台上做了一场演出，被普遍认为改变了电子音乐现场表演的范式。没有人看到他们的脸——只看到两顶头盔，和两万八千个正在跳舞的人。"],["r1291","2006年冬天，贾斯汀·弗农输掉了一场他以为会赢的牌。他的乐队解散了，他的女朋友离开了他，他的肝脏被单核细胞增多症击倒。于是他收拾起最基本的录音设备、一把木吉他和几件法兰绒衬衫，开着他父亲的皮卡进了威斯康星北部的森林。小木屋里没有暖气，没有手机信号，甚至没有一条修好的路。他在那里住了四个月，每天劈柴、打猎、录音。他并不想做一张专辑——他只是需要一个活下去的理由。那些歌从雪和沉默中渗出来：一层又一层叠加的假声像冻湖上的薄雾，简单的吉他指弹像壁炉中木柴的噼啪声。没有人声会被量化、修音、美化——它们只是几轨弗农自己唱了又唱的录音叠在一起，每一个不完美的呼吸都是故意的。专辑完成后，他给那个离开的女孩取了一个化名Emma，但他后来承认Emma并不特指任何人——她是一个隐喻，一个\"永远之前\"的时间标记，一个你再也回不去的起点。这张专辑证明了：最宏大的情感，往往只需要最小的声音。"],["r447","1970年，马文·盖伊的弟弟弗兰基从越南战场回到了华盛顿特区的家。他带回来的不是勋章，而是关于稻田、燃烧的村庄和再也回不来的战友的故事。马文听着，沉默了很久。然后他告诉摩城唱片创始人——也是他的妹夫——贝瑞·戈迪，他要做一张关于战争的专辑。戈迪的回答是：\"马文，你是性感的象征。没有人想听你讲政治。\"盖伊没有争辩。他只是停止工作。罢工。一个人躲进底特律的录音棚，把自己关于越战、种族骚乱、城市贫困和环境污染的全部愤怒、困惑和祈祷灌进了一首歌。\"Mother, mother, there’s too many of you crying\"——开篇第一句不是对着听众唱的，而是对着全世界的母亲唱的。贝斯线的起伏像心跳，萨克斯的即兴像街头对话，盖伊自己的声音被叠加了三层——他和自己对话，和自己争辩，和自己和解。《What’s Going On》不是一张抗议专辑。它是一个人在看到太多痛苦之后，坐下来，诚实地问了一个至今没有人能回答的问题。"],["r1924","1996年，东京地下音乐圈没有人能准确描述Fishmans。主唱佐藤伸治的嗓音纤细如童声，贝斯手柏原讓的线条在雷鬼和dub之间漂移，鼓手茂木欣一的节奏像一场永远在慢动作中发生的海啸。当大多数日本乐队还在模仿英式吉他摇滚时，他们交出了《Long Season》——一首长达三十五分钟的单曲，被拆成五个部分塞满整张CD。它没有传统的副歌，没有AB段结构，甚至没有清晰的歌词——佐藤的声音更多是一种乐器，在日语和自创的舌音之间游荡，\"季节\"这个词像潮汐一样反复出现。最令人心碎的部分在第三乐章：一段重复了十二遍的钢琴琶音，每一次重复都比上一次更轻，直到几乎消失——然后突然一切重新涌回来，比之前更满，更亮。1999年，佐藤伸治在录制最后一张专辑后因先天性心脏病去世，年仅三十三岁。在他最后的现场录音中——《98.12.28 男達の別れ》——你能听到整个乐队在告别，但没有人说出口。日本音乐有一种独特的品质：它能把悲伤翻译成某种近乎透明的东西。"],["r2000","2013年夏天，SM娱乐将f(x)的第二张正规专辑包装成了一盘粉色的VHS录像带——这对一支\"偶像女团\"来说简直不可理喻。没有人会为K-Pop专辑设计复古录像带的包装，正如没有人会在一首标题为《Rum Pum Pum Pum》的流行歌曲里用智齿来比喻初恋的疼痛。但f(x)从来不是一支普通的偶像团体。在SM的宇宙里，她们是被贴上\"实验\"标签的那一支——不够甜美、不够性感、不够\"正常\"——但也因此获得了所有女团中最令人眩晕的创作自由。《Pink Tape》的开场曲不是一首歌，而是一段近两分钟的声音素描：教室里粉笔的摩擦声、课间的闲聊、铅笔在纸上划过的沙沙声——然后贝斯线突然闯入，一切人声被处理成从另一端传来的梦境信号。这张专辑没有遵循当时K-Pop的任何规则，却因此成为了之后所有打破规则者的先例。2019年，f(x)成员崔雪莉——那个曾因为在社交媒体上不穿内衣而被网暴无数次的女孩——选择了离开。她的死亡让《Pink Tape》的回听多了一层无法剥离的重量：那些关于少女身份的探索，那些关于自由与束缚的暗喻，原来不只是概念——它们是真实的人生。"],["r2187","2010年，一支来自河北石家庄的乐队花了十年时间做出了他们的第一张专辑。小号手兼主唱董二千用华北平原上每一个普通人的口吻，唱出了工厂下岗、城市变迁与个体尊严的沉浮。开篇第一句——\"傍晚六点下班\"——是整整一代中国人的生物钟，它比任何社会学论文都更准确地描摹了后工业中国城市的精神地貌。这张专辑没有一首歌在追求流行。旋律在摇滚、民谣和爵士之间游走，小号声像雾霾中的一束探照灯。《杀死那个石家庄人》从一把木吉他的叙事歌谣逐渐堆积成噪音的悬崖——它的戏剧结构不是来自编曲公式，而是来自情感的真实重量。在崔健的旗帜之后，在魔岩三杰的传说之后，中国独立音乐一直在寻找一种不需要借用西方摇滚语法就能诚实地讲述本土经验的语言。《万能青年旅店》给出了它的答案：它只需要一支小号、一把吉他，和足够多的沉默。"]])get(id).blurb=txt;
 render();
 if(storageBad)tell('当前浏览器无法保留本地记录，请开启本地存储。')
-})();
+};
+// An older cached index still runs app.js as its last deferred script.
+if (!window.iveBootWait) window.IveStart();
