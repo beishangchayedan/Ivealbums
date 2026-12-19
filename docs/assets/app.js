@@ -301,7 +301,7 @@ function daily(force=false){
 // Only request covers close to the viewport.
 // Only decode jackets near the reader. During a fast fling, discard skipped rows.
 const pendingCovers=new Set();
-let coverFrame=0,settleCovers=0,quickUntil=0,lastY=scrollY,lastScroll=0;
+let coverFrame=0,settleCovers=0,quickUntil=0,lastY=scrollY,lastScroll=0,lastTurn=-1000;
 const offlineAssets=typeof window.ivSleeve==='function';
 function artwork(x,full){
  if(x.month)return offlineAssets?'data:image/jpeg;base64,'+document.getElementById('month-'+x.id).textContent:x.cover;
@@ -312,7 +312,7 @@ function attachCover(img){
  const album=get(img.dataset.sleeve||img.dataset.cover);
  if(!album)return;
  const src=artwork(album,img.hasAttribute('data-large'));
- if(src){img.loading='eager';img.src=src}
+ if(src){img.loading=nearCover?'eager':'lazy';img.decoding='async';img.src=src}
  else if(offlineAssets)window.ivWaitCover(img,album);
 }
 function wakeCovers(){
@@ -331,7 +331,7 @@ function drawCovers(){
  coverFrame=0;
  if(quickUntil>performance.now()){wakeCovers();return}
  const until=performance.now()+3;
- let quota=8;
+ let quota=innerWidth<700?4:8;
  for(const img of pendingCovers){
   pendingCovers.delete(img);
   if(img.isConnected&&!img.closest('[hidden]')){
@@ -347,7 +347,7 @@ const nearCover=typeof IntersectionObserver==='undefined'?null:new IntersectionO
   else pendingCovers.delete(c.target)
  }
  wakeCovers()
-},{rootMargin:'360px 0px'});
+},{rootMargin:innerWidth<700?'160px 0px':'360px 0px'});
 function watchCovers(root,add){
  function single(img){
   if(add){if(nearCover)nearCover.observe(img);else attachCover(img)}
@@ -364,9 +364,15 @@ new MutationObserver(list=>{
  }
 }).observe(document.body,{subtree:true,childList:true});
 window.addEventListener('beforeprint',()=>document.querySelectorAll((book.hidden?'#page img[data-sleeve]':'#book img[data-cover]')+':not([src])').forEach(attachCover));
+function notePageTurn(){
+ // On phones, a burst of taps should only decode artwork for the final screen.
+ const now=performance.now();
+ quickUntil=innerWidth<700&&now-lastTurn<230?now+110:0;
+ lastTurn=now;lastScroll=0
+}
 function cover(x,high=false,full=false){
- const s=high?artwork(x,full):'',alt=x.a+'《'+x.n+'》专辑封面';
- const attrs=(full?' data-large':'')+(high?' fetchpriority="high"':'')+(s?' src="'+s+'"':' data-sleeve="'+x.id+'"');
+ const s=high&&(innerWidth>=700||(full&&performance.now()>=quickUntil))?artwork(x,full):'',alt=x.a+'《'+x.n+'》专辑封面';
+ const attrs=(full?' data-large':'')+(high&&full?' fetchpriority="high"':'')+(s?' src="'+s+'"':' data-sleeve="'+x.id+'"');
  return '<span class="jacket"><span aria-hidden="true">'+E(x.n)+'</span><img alt="'+E(alt)+'" decoding="async"'+attrs+'></span>'
 }
 
@@ -701,7 +707,9 @@ function mixEditor(uid){
   if(uid&&JSON.stringify(existing.find(m=>m.uid===uid))!==JSON.stringify(start)){alert.textContent='这期专题已在另一页改动，请重新打开。';return}
   const next={uid:uid||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),title,ids};
   if(!commitBook(o=>{o.mixes=[next,...o.mixes.filter(m=>m.uid!==uid)]})){alert.textContent='保存失败，请检查浏览器存储空间或权限。';return}
-  box.close();go('#mix/'+next.uid)
+  box.close();
+  if(route==='mix/'+next.uid)render();
+  else go('#mix/'+next.uid)
  };
  box.oncancel=e=>{if(!canLeave())e.preventDefault()};
  box.onclose=()=>box.remove();
@@ -893,17 +901,21 @@ try{searchNoise=new RegExp('[\\s\\p{P}\\p{M}]','gu')}
 catch{searchNoise=/[\s!-/:-@[-\x60{-~\u0300-\u036f\u2000-\u206f\u3000-\u303f，。？！：；]/g}
 const short=s=>s.replace(/[\u3400-\u9fff]/g,ch=>hanSearch.get(ch)||ch).normalize('NFKD').toLowerCase().replace(searchNoise,'');
 const hay=new Map(),songIndex=new Map();
+function albumText(x){
+ if(!hay.has(x.id))hay.set(x.id,[x.a,x.n,x.sub,...x.group,x.by,x.release,x.y,...x.tags,...groupMap.get(x.id)].map(v=>short(String(v??''))).join('|'));
+ return hay.get(x.id)
+}
 let nextIndex=0,searchScheduled=false;
 function fillIndex(n){
  const end=Math.min(nextIndex+n,records.length);
  while(nextIndex<end){
   const x=records[nextIndex++];
-  hay.set(x.id,[x.a,x.n,x.sub,...x.group,x.by,x.release,x.y,...x.tags,...groupMap.get(x.id)].map(v=>short(String(v??''))).join('|'));
+  albumText(x);
   songIndex.set(x.id,x.tracks.map(t=>short(t.t)))
  }
 }
 function queueSearch(){
- if(searchScheduled||nextIndex===records.length||!records[0].tracks)return;
+ if(searchScheduled||nextIndex===records.length||!tracksReady)return;
  searchScheduled=true;
  const fill=()=>{searchScheduled=false;fillIndex(110);queueSearch()};
  if(window.requestIdleCallback)requestIdleCallback(fill,{timeout:450});
@@ -996,13 +1008,15 @@ function library(focus=false){
 }
 function paintList(update=false){
  const words=term.trim().split(/\s+/).map(short).filter(Boolean),found=[],also=[],matches=new Map();
- if(words.length&&!tracksReady){searchPending();return}
- if(words.length&&nextIndex<records.length)fillIndex(records.length);
+ const waitingForSongs=words.length&&!tracksReady;
+ if(waitingForSongs)searchPending();
+ if(words.length&&tracksReady&&nextIndex<records.length)fillIndex(records.length);
  for(const x of records){
   if((sourceFilter&&!selected(x.id).includes(sourceFilter))||(group&&!groupMap.get(x.id).includes(group))||(chapter&&(chapter==='series'?!x.feature:(!x.chapters.includes(+chapter)&&spotChapters.get(x.id)!==+chapter)))||(tag&&!x.tags.includes(tag))||(period&&!String(x.y).startsWith(period)))continue;
   if(!words.length){found.push(x);continue}
-  const missing=words.filter(w=>!hay.get(x.id).includes(w));
+  const missing=words.filter(w=>!albumText(x).includes(w));
   if(!missing.length){found.push(x);continue}
+  if(waitingForSongs)continue;
   const names=songIndex.get(x.id),track=words.length===1?names.findIndex(name=>name.includes(words[0])):names.findIndex(name=>missing.every(w=>name.includes(w)));
   if(track!==-1){also.push(x);matches.set(x.id,x.tracks[track])}
  }
@@ -1013,6 +1027,7 @@ function paintList(update=false){
  const pos=!prev&&!update&&history.state?.offset>0?history.state.recordAt:null;
  if(!res.length){
   list.ivList={};
+  if(waitingForSongs){list.innerHTML='<div class="ivPending" role="status">正在搜索歌曲…</div>';return}
   const limited=sourceFilter||group||chapter||tag||period||filter!=='all';
   const label=limited?(words.length?'在全库搜索「'+E(term.trim())+'」':'清除筛选'):'清空搜索';
   list.innerHTML=filters(found)+'<div class="empty">没有符合条件的唱片。<button data-act="'+(limited?'clear':'clearTerm')+'">'+label+'</button></div>';
@@ -1477,7 +1492,7 @@ function qqTune(x,s){
 function tune(x,s){
  const extra=domesticExtra[x.id];
  let direct=x.platform==='网易云音乐'?(s?s.url:x.album):(s?s.cloud:x.netease);
- if(!direct&&extra&&extra.tracks.length===x.tracks.length){
+ if(!direct&&extra&&extra.tracks.length===(x.tracks?.length??x.trackCount)){
   direct=s?extra.tracks[x.tracks.findIndex(t=>t===s||t.url===s.url)]:extra.album;
  }
  if(!direct&&s){
@@ -1688,17 +1703,20 @@ function showTrack(){
  target.querySelector('a')?.focus({preventScroll:true});
  setTimeout(()=>target.classList.remove('ivTargetSong'),2450)
 }
-function detail(x){
- if(!x){page.innerHTML='<div class="empty">未找到专辑。 <a href="#library">回到曲库</a></div>';return}
- const f=x.feature,tracks=lookup(x),record=heard(x),by=x.by||x.a;
- const discCount=new Set(tracks.map(t=>t.disc)).size;
+function albumHead(x,pending=false){
  const intro=x.month?monthBack(x):recordBadge(x);
  const {jumps,other}=albumServices(x);
- const head='<div class="breadcrumb ivCrumbs"><button data-act="back" aria-label="返回上一页">'+ink.back+'返回</button><button class="trackJump" data-act="toTracks">曲目 ↓</button>'+(x.month?'':'<button data-act="toScore">评分面板 ↓</button>')+'<button data-act="read">'+(x.month?'月刊短评':'乐评')+' ↓</button>'+intro+'</div>'+
- '<section class="detailTop axAlbum">'+cover(x,true,true)+'<div class="axMeta"><div class="axTitleBlock"><div class="titleBy"><h1 id="ivAlbumTitle" data-cjk="'+(/[一-龥]/.test(x.n))+'" class="'+(x.n.length>25?'long':'')+'">'+E(x.n)+'</h1>'+(x.n.length>42?'<button class="ivTitleMore" data-personal="title" aria-controls="ivAlbumTitle" aria-expanded="false">展开全名</button>':'')+'<p class="who" data-cjk="'+(/[一-龥]/.test(x.a))+'">'+E(x.a)+'</p></div><div class="ivRatingAside">'+(x.month?'':window.IveSources.mount(x.id,folio16.entries[x.id],folio16))+'</div></div>'+
+ const head='<div class="breadcrumb ivCrumbs"><button data-act="back" aria-label="返回上一页">'+ink.back+'返回</button>'+(pending?'':'<button class="trackJump" data-act="toTracks">曲目 ↓</button>'+(x.month?'':'<button data-act="toScore">评分面板 ↓</button>')+'<button data-act="read">'+(x.month?'月刊短评':'乐评')+' ↓</button>')+intro+'</div>'+
+ '<section class="detailTop axAlbum">'+cover(x,true,true)+'<div class="axMeta"><div class="axTitleBlock"><div class="titleBy"><h1 id="ivAlbumTitle" data-cjk="'+(/[一-龥]/.test(x.n))+'" class="'+(x.n.length>25?'long':'')+'">'+E(x.n)+'</h1>'+(x.n.length>42?'<button class="ivTitleMore" data-personal="title" aria-controls="ivAlbumTitle" aria-expanded="false">展开全名</button>':'')+'<p class="who" data-cjk="'+(/[一-龥]/.test(x.a))+'">'+E(x.a)+'</p></div><div class="ivRatingAside">'+(x.month||pending?'':window.IveSources.mount(x.id,folio16.entries[x.id],folio16))+'</div></div>'+
  '<div class="actions">'+jumps+status(x)+'</div>'+
- '<div class="ivTools" role="group" aria-label="我的聆听">'+rateLink(x) +noteLink(x)+(x.month?'':window.IveSources.preview(x.id))+'</div>'+
+ '<div class="ivTools" role="group" aria-label="我的聆听">'+rateLink(x) +noteLink(x)+(x.month||pending?'':window.IveSources.preview(x.id))+'</div>'+
  '<div class="smallLinks">'+(x.month?'':trailLink(x))+other+(x.video?out(x.video,'视频解析 ↗','plain'):'')+'</div></div></section>';
+ return head
+}
+function detail(x){
+ if(!x){page.innerHTML='<div class="empty">未找到专辑。 <a href="#library">回到曲库</a></div>';return}
+ const f=x.feature,tracks=lookup(x),by=x.by||x.a,head=albumHead(x);
+ const discCount=new Set(tracks.map(t=>t.disc)).size;
  let t='',last=null;
  tracks.forEach((s,i)=>{
   if(discCount>1&&last!==s.disc)t+='<h3 class="discName">Disc '+pad(s.disc)+'</h3>';
@@ -1865,14 +1883,28 @@ function trailIndex(slug){
 }
 
 
+// The route stays readable and each album is already a working link on slow networks.
+function fillTrailLinks(){
+ const links=Array.from(page.querySelectorAll('[data-trail-track]'));
+ if(!links.length)return;
+ ensurePart('tracks').then(()=>{
+  for(const link of links){
+   if(!link.isConnected)continue;
+   const x=get(link.dataset.trailTrack),s=lookup(x)[Number(link.dataset.song)];
+   if(s)link.outerHTML=trailSong(x,s)
+  }
+ }).catch(()=>{})
+}
+function trailSong(x,s){
+ const destination=trackTarget(x,s,trackChoice(x));
+ return out(destination.url,'<span class="itPlayHint">'+E(destination.label)+' <span aria-hidden="true">↗</span></span><span>'+E(s.t)+'</span>','itSong',x)
+}
 function trailRecord(t,i,pair=null,side=''){
  const f=pair===null?null:t.forks[pair];
  const [id,songNo]=side==='B'?f.slice(1,3):t.steps[i];
  const x=get(id),s=lookup(x)[songNo],ok=!!heard(x);
- const destination=s&&trackTarget(x,s,trackChoice(x));
  const title=side||pad(i+1);
- const listen=destination?.url?out(destination.url,'<span class="itPlayHint">'+E(destination.label)+' <span aria-hidden="true">↗</span></span><span>'+E(s.t)+'</span>','itSong',x):
-  '<a href="'+href(x)+'" class="itSong">查看专辑曲目 '+ink.forward+'</a>';
+ const listen=s?trailSong(x,s):'<a href="'+href(x)+'" class="itSong" data-trail-track="'+E(x.id)+'" data-song="'+Number(songNo)+'">查看专辑曲目 '+ink.forward+'</a>';
  const forks=side?'':t.forks.map(([pos,,,label],j)=>pos!==i?'':'<a class="itCompare" href="'+trailPairURL(t,j)+'">两张对听 · '+E(label)+ink.forward+'</a>').join('');
  return '<article class="itRecord" tabindex="-1" data-it-step="'+i+'"><a class="itAlbum" href="'+href(x)+'">'+cover(x,!!side||i<3)+
   '<div class="itText"><i class="itNumber">'+title+'</i><h3>'+E(x.n)+'</h3><span class="itBy">'+E(x.a)+' <i>· '+E(x.y)+'</i></span></div></a>'+
@@ -1986,118 +2018,186 @@ function alignChapter(id){
  });
  setTimeout(cancel,1100);
 }
-// Keep the first page usable without downloading track URLs, reviews or history.
+// Album data is partitioned by the original catalogue order. Full tables stay
+// available for song search, imports, and clients missing a partition.
 let tracksReady=false;
-function ensurePart(name){
- if(loading.has(name))return loading.get(name);
- const task=new Promise((resolve,reject)=>{
+const setFor=new Map(classics.map((x,i)=>[x.id,'sets/'+pad(i%32)]));
+const albumsInSet=Array.from({length:32},(_,n)=>classics.filter((_,i)=>i%32===n));
+const loadedSets=new Set();
+let fullReviews=false,fullPress=false,partialPress;
+function partReady(name){
+ if(name.startsWith('sets/'))return loadedSets.has(name);
+ if(name==='tracks')return tracksReady;
+ if(name==='reviews')return fullReviews;
+ if(name==='press')return fullPress;
+ if(name==='history')return archiveReady||!!window.IVE_BOOK;
+ if(name==='glyphs')return !!document.getElementById('ivLocalLabels');
+ return false
+}
+function checkTracks(rows,items){
+ if(!rows||items.some(x=>!Array.isArray(rows[x.id])||rows[x.id].length!==x.trackCount||rows[x.id].some(t=>typeof t?.t!=='string')))throw Error('tracks')
+}
+function checkNotes(data,items){
+ const f=data?.folio16;
+ const valid=id=>{
+  const e=f.entries?.[id];
+  return Array.isArray(e?.focus)&&Array.isArray(e.grades)&&e.grades.length===16&&
+   e.grades.every((g,i)=>typeof g==='string'&&f.positions[f.ranks.includes(g)?g:'—']?.[i])
+ };
+ if(!data?.extended||!f?.positions||!Array.isArray(f.ranks)||f.axes?.length!==16||f.labels?.length!==16||
+    !f.meanings||!f.benchmarks||!f.axes.every(a=>a&&valid(a[2])&&valid(a[4]))||
+    items.some(x=>!valid(x.id)||!data.extended[x.id]))throw Error('reviews')
+}
+function acceptPart(name){
+ if(name.startsWith('sets/')){
+  const idx=Number(name.slice(5)),items=albumsInSet[idx],data=window.IVE_SETS?.[idx];
+  if(!data?.press?.albums||!data.press.sources)throw Error(name);
+  checkTracks(data.tracks,items);checkNotes(data,items);
+  if(!tracksReady)for(const x of items)x.tracks=data.tracks[x.id];
+  if(!fullReviews){
+   if(!folio16){folio16=data.folio16;extended=data.extended}
+   else{Object.assign(extended,data.extended);Object.assign(folio16.entries,data.folio16.entries)}
+  }
+  if(!fullPress){
+   if(!partialPress)partialPress=data.press;
+   else Object.assign(partialPress.albums,data.press.albums);
+   window.IV_PRESS=partialPress
+  }
+  delete window.IVE_SETS[idx];loadedSets.add(name);return
+ }
+ if(name==='tracks'){
+  const rows=window.IVE_TRACKS;
+  checkTracks(rows,classics);
+  for(const x of classics)x.tracks=rows[x.id];
+  delete window.IVE_TRACKS;
+  tracksReady=true;queueSearch()
+ }
+ if(name==='reviews'){
+  checkNotes(window.IVE_REVIEWS,classics);
+  ({extended,folio16}=window.IVE_REVIEWS);fullReviews=true
+ }
+ if(name==='press'){
+  const source=window.IV_PRESS;
+  fullPress=!!(source&&source!==partialPress&&source.sources&&source.albums&&Object.keys(source.albums).length);
+  if(!fullPress)window.IV_PRESS=partialPress;
+  else partialPress=null
+ }
+ if(!partReady(name))throw Error(name)
+}
+// A WebView can leave a tag pending without firing either load or error.
+// Never keep a rejected or stalled request in the shared in-flight map.
+function requestPart(name,retry){
+ return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.src='./data/'+name+'.js';
-  script.onload=()=>{
-   script.remove();
-   try{
-    if(name==='tracks'){
-     const rows=window.IVE_TRACKS;
-     if(!rows||classics.some(x=>!Array.isArray(rows[x.id])||rows[x.id].length!==x.trackCount))throw Error(name);
-     for(const x of classics)x.tracks=rows[x.id];
-     delete window.IVE_TRACKS;
-     tracksReady=true;
-     queueSearch();
-    }
-    if(name==='reviews'){
-     if(!window.IVE_REVIEWS?.folio16)throw Error(name);
-     ({extended,folio16}=window.IVE_REVIEWS);
-    }
-    if(name==='press'&&(!window.IV_PRESS?.albums||!window.IV_PRESS?.sources))throw Error(name);
-    if(name==='history'&&!window.IVE_BOOK)throw Error(name);
-    resolve()
-   }catch(e){loading.delete(name);reject(e)}
-  };
-  script.onerror=()=>{script.remove();loading.delete(name);reject(new Error(name))};
-  document.head.append(script);
+  let done=false;
+  const delay=name.startsWith('sets/')?(retry?4800:3200):8000;
+  const timer=setTimeout(()=>finish(Object.assign(Error(name),{timedOut:true})),delay);
+  function finish(error){
+   if(done)return;
+   done=true;clearTimeout(timer);
+   script.onload=script.onerror=null;script.remove();
+   if(error){reject(error);return}
+   try{acceptPart(name);resolve()}catch(e){reject(e)}
+  }
+  script.src='./data/'+name+'.js'+(retry?'?retry='+Date.now():'');
+  script.onload=()=>finish();
+  script.onerror=()=>finish(Error(name));
+  document.head.append(script)
+ })
+}
+function ensurePart(name){
+ if(partReady(name))return Promise.resolve();
+ if(loading.has(name))return loading.get(name);
+ const task=requestPart(name,false).catch(err=>{
+  if(err.timedOut&&!name.startsWith('sets/'))throw err;
+  return requestPart(name,true)
  });
  loading.set(name,task);
+ const clear=()=>loading.delete(name);
+ task.then(clear,clear);
  return task
 }
-function partsFor(v){
- if(v==='album'&&get(route.split('/')[1])?.month)return [];
- if(v==='shelf'&&shelfMode==='liked'&&!tracksReady&&Object.keys(state.likes).length)return ['tracks'];
+function partsFor(v,id){
  if(v==='album'){
+  const set=setFor.get(id);
+  if(!set)return [];
   const parts=[];
-  if(location.protocol==='file:'&&!document.getElementById('ivLocalLabels'))parts.push('glyphs');
-  if(!tracksReady)parts.push('tracks');
-  if(!folio16)parts.push('reviews');
-  if(!window.IV_PRESS?.albums||!window.IV_PRESS?.sources)parts.push('press');
+  if(location.protocol==='file:'&&!partReady('glyphs'))parts.push('glyphs');
+  if(!loadedSets.has(set)&&!(tracksReady&&fullReviews&&fullPress))parts.push(set);
   return parts
  }
- if(v==='pair'||v==='path')return tracksReady?[]:['tracks'];
- if(v==='archive'||/^s\d+$/.test(v))return archiveReady||window.IVE_BOOK?[]:['history'];
+ if(v==='shelf'&&shelfMode==='liked'&&!tracksReady&&Object.keys(state.likes).length)return ['tracks'];
+ if(v==='archive'||/^s\d+$/.test(v))return partReady('history')?[]:['history'];
  return []
 }
-function warm(parts){for(const name of parts)ensurePart(name).catch(()=>{})}
-function anticipate(event){
- if(navigator.connection?.saveData)return;
- const target=event.target.closest?.('a[href^="#"]');
- if(!target||target.contains(event.relatedTarget))return;
- const v=target.hash.slice(1).split('/')[0];
- if(v==='search'||v==='library'||v==='style')warm(['tracks']);
- else warm(partsFor(v))
+function warmAlbum(id){
+ const name=setFor.get(id);
+ if(name&&!navigator.connection?.saveData)ensurePart(name).catch(()=>{})
 }
-for(const event of ['pointerover','pointerdown','focusin'])document.addEventListener(event,anticipate,{passive:true});
-
-// On a fast connection, wait for the initial cover and fonts before warming up a likely detail view.
+// Only preheat the visible recommendation, never the complete song index.
 window.addEventListener('load',()=>{
  const net=navigator.connection;
  if((net&&(net.saveData||/2g|3g/.test(net.effectiveType)))||document.hidden||route!=='today')return;
- const prefetch=()=>{if(!document.hidden&&route==='today')warm(partsFor('album'))};
+ const prefetch=()=>{if(!document.hidden&&route==='today')warmAlbum(state.today?.id)};
  if(window.requestIdleCallback)setTimeout(()=>requestIdleCallback(prefetch,{timeout:1600}),90)
 },{once:true});
-
 let renderTicket=0;
+function pageFailed(move){
+ const album=route.split('/')[0]==='album'&&get(route.split('/')[1]);
+ book.hidden=true;page.hidden=false;
+ // Keep the cover, album-level player links and Back available during failures.
+ const pending=page.querySelector('[data-waiting]');
+ const destination=pending||page;
+ const msg=album?'曲目暂时没加载出来':'页面加载失败';
+ destination.innerHTML='<div class="ivPending" role="alert">'+msg+'　<button type="button">重新加载</button> · <a href="#today">回到今日</a></div>';
+ destination.querySelector('button').onclick=()=>render(move)
+}
 function render(move=true){
+ try{renderView(move)}catch(e){console.error(e);pageFailed(move)}
+}
+function renderView(move=true){
  if(route!==(location.hash.slice(1)||'today')){
   closeRate();useBrowser(location.hash.slice(1).split('/')[0]);
   if(location.hash==='#shelf')shelfMode=defaultShelf()
  }
  cancelChapterJump();
- if(route!==(location.hash.slice(1)||'today'))document.getElementById('mixEditor')?.close();
+ if(route!==(location.hash.slice(1)||'today')){
+  document.getElementById('mixEditor')?.close();
+  notePageTurn()
+ }
  route=location.hash.slice(1)||'today';const [v,id]=route.split('/');
  document.body.dataset.view=v;page.classList.toggle('restorePath',v==='path'&&!!(history.state?.offset||!move||trailJump));const old=v==='archive'||/^s\d+$/.test(v);
- const ticket=++renderTicket,sections=partsFor(v);
- if(sections.length){
-  const at=route;
-  const current=()=>ticket===renderTicket&&(location.hash.slice(1)||'today')===at;
-  const pending=setTimeout(()=>{
-   if(!current())return;
-   book.hidden=true;page.hidden=false;
-   page.innerHTML='<p role="status" class="ivPending">正在翻页…</p>'
-  },95);
-  Promise.all(sections.map(ensurePart)).then(()=>{
-   clearTimeout(pending);
-   if(current())render(move)
-  },()=>{
-   clearTimeout(pending);
-   if(!current())return;
-   book.hidden=true;page.hidden=false;
-   page.innerHTML='<div class="ivPending" role="alert">页面加载失败。 <button type="button">再试一次</button> · <a href="#today">回到今日</a></div>';
-   page.querySelector('button').onclick=()=>render(move)
-  });
-  return
- }
- if((v==='library'||v==='search'||v==='style')&&!tracksReady&&!navigator.connection?.saveData)warm(['tracks']);
-
+ const ticket=++renderTicket,sections=partsFor(v,id);
+ const current=()=>ticket===renderTicket&&(location.hash.slice(1)||'today')===route;
  book.hidden=!old;page.hidden=old;
  page.classList.toggle('ivRestore',v==='album'&&!!(history.state?.offset||!move));
- quickUntil=lastScroll=0;
  document.querySelectorAll('.bar nav a').forEach(a=>{const active=a.hash==='#'+(old?'archive':(['guide','path','pair'].includes(v)||(v==='issue'&&history.state?.fromGuide))?'guide':['search','style','album'].includes(v)?'library':v==='issue'||v==='issues'||v==='monthly'?'today':v==='mix'?'shelf':v);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  document.title=(v==='album'&&get(id)?get(id).n+' · ':v==='issue'&&byNumber(+id)?byNumber(+id).title+' · ':v==='issues'?'唱片专题 · ':v==='monthly'?'独立月刊 · ':'')+'Ivealbums';
  if((v==='library'||v==='search')&&activeTheme){
  activeTheme='';group=period=tag=chapter=sourceFilter=term=fold='';filter='all';display=36;
  }
+ if(sections.length){
+  book.hidden=true;page.hidden=false;
+  const x=v==='album'?get(id):null;
+  const label=x?'正在加载曲目…':old?'正在加载唱片史…':'正在加载喜欢的单曲…';
+  page.innerHTML=(x?albumHead(x,true):'')+'<div data-waiting role="status"><div class="ivPending">'+label+'　<a href="#today">回到今日</a></div></div>';
+  if(move)scrollTo(0,0);
+  const wait=sections.map(name=>ensurePart(name).catch(err=>{
+   if(!current()||err.timedOut||!name.startsWith('sets/'))throw err;
+   // Missing partition: fall back to the unchanged original tables.
+   return Promise.all(['tracks','reviews','press'].map(ensurePart))
+  }));
+  Promise.all(wait).then(()=>{
+   if(!current())return;
+   if(partsFor(v,id).length){pageFailed(move);return}
+   render(move)
+  },()=>{if(current())pageFailed(move)});
+  return
+ }
  if(old)archive();
  else if(v==='guide')trailIndex(id);
- else if(v==='path')trailPage(id);
- else if(v==='pair')pairPage(id,route.split('/')[2]);
+ else if(v==='path'){trailPage(id);fillTrailLinks()}
+ else if(v==='pair'){pairPage(id,route.split('/')[2]);fillTrailLinks()}
  else if(v==='style'){openTheme(get(id))}
  else if(v==='album')detail(get(id));
  else if(v==='library'||v==='search')library(v==='search'&&move);
@@ -2166,9 +2266,21 @@ function go(dest){
    library(true);document.getElementById('query')?.select();scrollTo(0,0);return
   }
  }
- if(dest===location.hash){render();return}
- history.replaceState({...history.state,offset:scrollY,recordAt:libraryPosition(dest)},'');
- history.pushState({from:location.hash||'#today',fromGuide:dest.startsWith('#issue/')&&(location.hash.startsWith('#guide/')||!!history.state?.fromGuide)},'',dest);render()
+ if(dest==='#'+route){
+  if(page.querySelector('[role="alert"]'))render();
+  else if(scrollY)scrollTo(0,0);
+  return
+ }
+ const previous=location.hash||'#today';
+ try{
+  if(scrollY||history.state?.offset)history.replaceState({...history.state,offset:scrollY,recordAt:libraryPosition(dest)},'');
+  history.pushState({from:previous,fromGuide:dest.startsWith('#issue/')&&(previous.startsWith('#guide/')||!!history.state?.fromGuide)},'',dest)
+ }catch{
+  // WebViews may rate-limit history updates during a burst of taps.
+  location.hash=dest;return
+ }
+ if(location.hash!==dest){location.hash=dest;return}
+ render()
 }
 function revertLast(){
  if(!undo)return;
@@ -2245,7 +2357,7 @@ document.addEventListener('click',e=>{
  if(!link&&!b&&row){go(href(get(row.closest('[data-id]').dataset.id)));return}
  if(!action)return;
  switch(action){
- case 'next': daily(true);render(false);break;
+ case 'next': notePageTurn();daily(true);render(false);break;
  case 'filter':filter=b.dataset.mode;display=36;paintList();break;
  case 'shelf':shelfMode=b.dataset.mode;rememberChoice('shelf',shelfMode);render(false);break;
  case 'backNote':case 'nextNote':{

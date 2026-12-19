@@ -77,7 +77,7 @@
   }
   function load(path, attempt) {
     var script = document.createElement('script');
-    script.src = './' + path + '.js?v=f44735c5d8' + (attempt ? '&retry=' + Date.now() : '');
+    script.src = './' + path + '.js?v=5f45faf5e5' + (attempt ? '&retry=' + Date.now() : '');
     script.onload = function () {
       if (finished || --pending) return;
       try {
