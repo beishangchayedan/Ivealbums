@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <!-- Open Graph / Facebook / WeChat -->
+<meta property="og:image" content="https://ivealbums.com/social-preview.jpg?v=a453c5d86715">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Ivealbums · 从一首歌，听到一整张。">
+<meta name="twitter:image" content="https://ivealbums.com/social-preview.jpg?v=a453c5d86715">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Ivealbums">
 <meta property="og:site_name" content="Ivealbums">
@@ -27,30 +32,114 @@
 
 
 <meta name="theme-color" content="#ffffff">
+<script>
+// Inline the small preference reader in <head> to set the palette before the first paint.
+(function () {
+ 'use strict';
+ var key='ivealbums:appearance:v1',html=document.documentElement;
+ var os=window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+ var preference='system',button,menu,choices,meta=document.querySelector('meta[name="theme-color"]');
+ var titles={light:'白金',dark:'夜金',system:'跟随系统'};
+ function normal(s){return s==='dark'||s==='light'?s:'system'}
+ try{preference=normal(localStorage.getItem(key))}catch(e){}
+ function update(){
+  var night=preference==='system'?!!(os&&os.matches):preference==='dark';
+  var color=night?'dark':'light';
+  if(html.getAttribute('data-theme')!==color)html.setAttribute('data-theme',color);
+  if(meta)meta.content=night?'#27282a':'#ffffff';
+  if(!button)return;
+  var tip='外观 · '+titles[preference]+(preference==='system'?'（'+titles[color]+'）':'');
+  button.setAttribute('aria-label',tip);button.title=tip;
+  for(var i=0;i<choices.length;i++){
+   var sel=choices[i].getAttribute('data-tone')===preference;
+   choices[i].setAttribute('aria-checked',String(sel));choices[i].tabIndex=sel?0:-1;
+  }
+ }
+ update();
+ function sync(){if(preference==='system')update()}
+ if(os&&os.addEventListener)os.addEventListener('change',sync);
+ else if(os&&os.addListener)os.addListener(sync);
+ window.addEventListener('storage',function(e){
+  if(e.key===key||e.key===null){preference=normal(e.newValue);update()}
+ });
+ window.addEventListener('pageshow',function(e){
+  if(!e.persisted)return;
+  try{preference=normal(localStorage.getItem(key))}catch(err){}update()
+ });
+ function mount(){
+  button=document.getElementById('appearance');
+  menu=document.getElementById('appearanceMenu');choices=menu.querySelectorAll('[data-tone]');
+  update();
+  function active(){return button.getAttribute('aria-expanded')==='true'}
+  function focus(el){el.focus({preventScroll:true})}
+  function close(returnFocus){
+   if(!active())return;
+   button.setAttribute('aria-expanded','false');menu.setAttribute('aria-hidden','true');
+   if(returnFocus)focus(button)
+  }
+  function show(){
+   button.setAttribute('aria-expanded','true');menu.setAttribute('aria-hidden','false');
+   focus(menu.querySelector('[aria-checked=true]'))
+  }
+  button.onclick=function(){if(active())close(true);else show()};
+  button.onkeydown=function(e){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();show()}};
+  menu.onclick=function(e){
+   var row=e.target.closest('[data-tone]');if(!row)return;
+   preference=normal(row.getAttribute('data-tone'));
+   update();close(true);
+   try{localStorage.setItem(key,preference)}catch(err){}
+  };
+  menu.onkeydown=function(e){
+   var i=Array.prototype.indexOf.call(choices,document.activeElement),idx={ArrowDown:(i+1)%3,ArrowUp:(i+2)%3,Home:0,End:2}[e.key];
+   if(typeof idx==='number'){e.preventDefault();focus(choices[idx])}
+   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
+  };
+  function outside(e){if(active()&&!menu.contains(e.target)&&!button.contains(e.target))close(false)}
+  document.addEventListener('focusin',outside,true);
+  document.addEventListener('pointerdown',outside,true);
+  document.addEventListener('click',outside,true);
+  window.addEventListener('hashchange',function(){close(false)})
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);
+ else mount()
+})();
+
+</script>
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:description" content="每天发现一张好专辑，循着乐评、专题与听觉漫游，建立自己的唱片集。">
 <link rel="icon" href="./assets/record.svg" type="image/svg+xml">
 <link rel="preload" href="./assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./assets/fonts/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./assets/site-r4.css?v=76d17e06a600">
-<link rel="stylesheet" href="./assets/personal.css?v=76d17e06a600">
-<link rel="stylesheet" href="./assets/diary.css?v=76d17e06a600">
-<link rel="stylesheet" href="./assets/plus.css?v=76d17e06a600">
-<link rel="stylesheet" href="./assets/extra.css?v=76d17e06a600">
-<link rel="stylesheet" href="./assets/private-ui.css?v=76d17e06a600">
+<link rel="stylesheet" href="./assets/site-r4.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/personal.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/diary.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/plus.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/extra.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/private-ui.css?v=a453c5d86715">
+<link rel="stylesheet" href="./assets/motion.css?v=a453c5d86715">
 </head>
 <body>
 <header class="bar"><div class="wrap bar-inner">
 <a class="wordmark" href="#today" aria-label="Ivealbums 首页"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="15.9"/><path d="M5.35 19.25A12.7 12.7 0 0 1 16.2 5.43M8.65 17.05A9.5 9.5 0 0 1 15 9.12M30.65 16.75A12.7 12.7 0 0 1 19.8 30.57M27.35 18.95A9.5 9.5 0 0 1 21 26.88"/><circle cx="18" cy="18" r="5.45"/><circle cx="18" cy="18" r="1.42" stroke="none" fill="currentColor"/></svg><b>Ive<em>albums</em></b></a>
 <nav aria-label="主导航"><a href="#today">今日</a><a href="#archive">唱片史</a><a href="#guide">听觉漫游</a><a href="#library">曲库</a><a href="#shelf">唱片集</a></nav>
 <a class="searchgo" href="#search" aria-label="搜索专辑、音乐人、单曲或专题"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.4" cy="10.4" r="7.25"/><path d="m15.7 15.7 5.4 5.4"/></svg></a>
+<button type="button" id="appearance" aria-label="外观" title="外观" aria-haspopup="menu" aria-expanded="false" aria-controls="appearanceMenu">
+<svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" stroke-width="1.65" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<g class="amSun"><circle cx="12" cy="12" r="4.35"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/></g>
+<path class="amMoon" d="M20.98 14.5A9.2 9.2 0 0 1 9.5 3.02 9.2 9.2 0 1 0 20.98 14.5Z"/>
+</svg></button>
+<div id="appearanceMenu" role="menu" aria-label="外观" aria-hidden="true">
+<button type="button" tabindex="-1" role="menuitemradio" data-tone="light"><i aria-hidden="true"></i>白金</button>
+<button type="button" tabindex="-1" role="menuitemradio" data-tone="dark"><i aria-hidden="true"></i>夜金</button>
+<button type="button" tabindex="-1" role="menuitemradio" data-tone="system"><i aria-hidden="true"></i>跟随系统</button>
+</div>
 </div></header>
 <main id="page" class="wrap"><noscript>请启用 JavaScript 浏览唱片。</noscript>
 <div class="ivPending" id="bootStatus" role="status" hidden><span>正在加载唱片…</span> <button type="button" hidden>重新加载</button></div></main>
 <div id="book" hidden></div>
 <div class="notice" role="status" id="notice" hidden></div>
 <script>
-if(innerWidth>=900 && !(navigator.deviceMemory<=2) && !(navigator.connection&&navigator.connection.saveData)){
+if(window.matchMedia && matchMedia('(min-width:900px)').matches && !(navigator.deviceMemory<=2) && !(navigator.connection&&navigator.connection.saveData)){
  var fonts=document.createElement('link');fonts.rel='stylesheet';fonts.href='./assets/desktop-type.css';document.head.appendChild(fonts)
 }
 </script>
@@ -84,7 +173,7 @@ if(innerWidth>=900 && !(navigator.deviceMemory<=2) && !(navigator.connection&&na
   }
   function load(path, attempt) {
     var script = document.createElement('script');
-    script.src = './' + path + '.js?v=76d17e06a600' + (attempt ? '&retry=' + Date.now() : '');
+    script.src = './' + path + '.js?v=a453c5d86715' + (attempt ? '&retry=' + Date.now() : '');
     script.onload = function () {
       if (finished || --pending) return;
       try {

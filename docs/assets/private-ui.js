@@ -637,7 +637,7 @@
       window.addEventListener('pagehide',()=>close(true));
       window.addEventListener('hashchange',()=>close(true));
       window.addEventListener('pageshow',ev=>{if(ev.persisted)refresh()});
-      window.addEventListener('storage',ev=>{if(ev.key===receiptKey||ev.key==='ivealbums:private:v1'){resumeError='';refresh()}});
+      window.addEventListener('storage',ev=>{if(ev.key==='ivealbums:private:v1'){resumeError='';refresh()}});
     }
     refresh();
   }
