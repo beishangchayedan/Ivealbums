@@ -793,3 +793,29 @@ html body .mlPortal .mlPanel,html body #appearanceMenu{
  html body .mlPortal.mlOn .mlRows{overscroll-behavior:contain}
  html body .ivCarry{box-shadow:0 3px 8px #0002;contain:strict}
 }
+
+/* Mist — leave all jacket art and grading colours intact. */
+html[data-theme=mist]{color-scheme:light;--paper:#edf4f0;--bg:var(--paper);--surface:#f7fbf8;--surface-alt:#deeae4;--ink:#132e29;--text:var(--ink);--caption:#506961;--minor:#37564e;--text-secondary:var(--minor);--text-muted:var(--caption);--wine:#245d50;--wine-light:#55776a;--iv-gold:#256153;--iv-gold-ink:#225b4b;--iv-gold-hover:#174d40;--iv-gold-rule:#b2cbc1;--gold:var(--iv-gold);--gold-light:#92b8a8;--ml-ink:var(--ink);--ml-gold:var(--wine);--ml-edge:#23463920;--ml-mute:#dbeae2;--pr-body:#f3fbf6f7;--pr-cap:#f8fcf9e8;--pr-base:#d7e7dfee;--pr-active:#fcfffd;--pr-hair:#1a47341c;--pr-lip:#ffffffc9;--pr-raised:0 2px 6px #183a2e0c,0 6px 18px #183a2e06;--pr-filter:linear-gradient(172deg,var(--pr-cap),var(--pr-base));background:var(--paper);color:var(--ink)}
+html[data-theme=mist] body,html[data-theme=mist] header.bar,html[data-theme=mist] #page,html[data-theme=mist] #book{background:var(--paper)!important;color:var(--ink)}
+html[data-theme=mist] .wordmark em{color:var(--iv-gold-ink)!important;fill:var(--iv-gold-ink)!important}
+html[data-theme=mist] body header.bar nav :is(a[aria-current],a[href="#guide"]),html[data-theme=mist] #appearance,html[data-theme=mist] #page .mlStates button[aria-pressed=true],html[data-theme=mist] #page .eyebrow span,html[data-theme=mist] #page .quick.on,html[data-theme=mist] #page :is(.mlAdd,.mlQuick),html[data-theme=mist] #page .itEntry{color:var(--iv-gold-ink)!important}
+html[data-theme=mist] #page :is(h1,h2,.cardName,.who,.mlHead input){color:var(--ink)!important}
+html[data-theme=mist] #page :is(.ivChinese,.cardMeta,.linecopy,.mlStates button){color:var(--minor)!important}
+html[data-theme=mist] #page #facets .tray button:is(.has,[aria-expanded=true]),html[data-theme=mist] .mlPortal .mlChoice[aria-pressed=true]{background:#c8e2d6!important;color:#164e3f!important;border-color:#adcabc!important}
+html[data-theme=mist] body .mlPortal .mlPanel{background:var(--pr-body)!important}
+html[data-theme=mist] #page :is(.cta,.cta:hover){background:var(--iv-gold-ink)!important;color:#fff!important;border-color:var(--iv-gold-ink)!important}
+#appearanceMenu [data-tone=mist] i{background:linear-gradient(125deg,#e9f4ed 50%,#376855 51%);border-color:#7d9f91}
+#appearanceMenu button[data-tone=system]{border-top:1px solid var(--ml-edge);margin-top:4px}
+html.firstLoad[data-theme=mist]{background:#edf4f0;color:#142e28}
+html[data-theme=mist] ::selection{background:#bddcd0;color:#163c31}
+html[data-theme=mist] header.bar{--ia-pearl:linear-gradient(#fafdfa,#ddebe3);--ia-edge:inset 0 0 0 1px #18423718,0 3px 12px #18423709}
+html[data-theme=mist] header.bar nav a:not([aria-current]):not([href="#guide"]),html[data-theme=mist] .mlPortal button{color:var(--ink)}
+html[data-theme=mist] .mlPortal :is(.ml-check,.mlClose),html[data-theme=mist] #page .mlStates button[aria-pressed=true],html[data-theme=mist] #page .issueNav button[aria-pressed=true],html[data-theme=mist] #page .depthTabs a[aria-current],html[data-theme=mist] #page .ivFindModes button[aria-pressed=true]{color:var(--iv-gold-ink)!important}
+html[data-theme=mist] #page .cta:hover{background:var(--iv-gold-hover)!important}
+html[data-theme=mist] #page .credit .footerLogo{color:#283f36}
+html[data-theme=mist] #page .linecopy{color:#2d443c!important}
+html[data-theme=mist] .ivPrivate,html[data-theme=mist] .ivPrivate .pvSheet{--gold:#245d50;--paper:#f6faf8}
+html[data-theme=mist] #page .axisCard{--paper:#f6f3eb;--ink:#242019;--iv-gold:#906934;--iv-gold-ink:#78552a}
+html[data-theme=mist] :focus-visible{outline-color:var(--iv-gold)}
+@media(max-width:760px){html[data-theme=mist] header.bar nav{background:var(--ia-pearl);box-shadow:var(--ia-edge)}}
+@media(max-height:450px){#appearanceMenu{max-height:calc(100vh - 90px);overflow:auto;overscroll-behavior:contain}}

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="firstLoad">
 <head>
 <meta charset="UTF-8">
 <!-- Open Graph / Facebook / WeChat -->
@@ -39,14 +39,14 @@
  var key='ivealbums:appearance:v1',html=document.documentElement;
  var os=window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
  var preference='system',button,menu,choices,meta=document.querySelector('meta[name="theme-color"]');
- var titles={light:'白金',dark:'夜金',system:'跟随系统'};
- function normal(s){return s==='dark'||s==='light'?s:'system'}
+ var titles={light:'白金',dark:'夜金',mist:'雾青',system:'跟随系统'};
+ function normal(s){return s==='dark'||s==='mist'||s==='light'?s:'system'}
  try{preference=normal(localStorage.getItem(key))}catch(e){}
  function update(){
   var night=preference==='system'?!!(os&&os.matches):preference==='dark';
-  var color=night?'dark':'light';
+  var color=preference==='mist'?'mist':night?'dark':'light';
   if(html.getAttribute('data-theme')!==color)html.setAttribute('data-theme',color);
-  if(meta)meta.content=night?'#27282a':'#ffffff';
+  if(meta)meta.content=color==='mist'?'#edf4f0':night?'#27282a':'#ffffff';
   if(!button)return;
   var tip='外观 · '+titles[preference]+(preference==='system'?'（'+titles[color]+'）':'');
   button.setAttribute('aria-label',tip);button.title=tip;
@@ -90,7 +90,7 @@
    try{localStorage.setItem(key,preference)}catch(err){}
   };
   menu.onkeydown=function(e){
-   var i=Array.prototype.indexOf.call(choices,document.activeElement),idx={ArrowDown:(i+1)%3,ArrowUp:(i+2)%3,Home:0,End:2}[e.key];
+   var i=Array.prototype.indexOf.call(choices,document.activeElement),idx={ArrowDown:(i+1)%choices.length,ArrowUp:(i+choices.length-1)%choices.length,Home:0,End:choices.length-1}[e.key];
    if(typeof idx==='number'){e.preventDefault();focus(choices[idx])}
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
   };
@@ -110,13 +110,27 @@
 <link rel="icon" href="./assets/record.svg" type="image/svg+xml">
 <link rel="preload" href="./assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./assets/fonts/cormorant-italic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./assets/site-r4.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/personal.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/diary.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/plus.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/extra.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/private-ui.css?v=a453c5d86715">
-<link rel="stylesheet" href="./assets/motion.css?v=a453c5d86715">
+<style>
+html.firstLoad{color-scheme:light;background:#fff;color:#242321}html.firstLoad[data-theme=dark]{color-scheme:dark;background:#232426;color:#eee}
+.firstLoad body{margin:0}.firstLoad [hidden],#firstPress [hidden],#firstPress[hidden],#bootStatus[hidden],#bootStatus [hidden]{display:none!important}
+.firstLoad .bar-inner{margin:auto;max-width:1150px;text-align:center;padding:16px 4%;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}.firstLoad .bar a{color:inherit;text-decoration:none}.firstLoad #appearance,.firstLoad .searchgo,.firstLoad #appearanceMenu{display:none}.firstLoad .bar nav{display:flex;gap:20px;justify-content:space-evenly}.firstLoad .wordmark svg{width:174px;max-height:48px}
+#firstPress{max-width:1150px;margin:24px auto 100px;color:inherit;font:17px/1.75 system-ui,sans-serif;box-sizing:border-box}.firstLoad #firstPress{padding-inline:5vw}#firstSample{display:grid;grid-template-columns:45% 1fr;gap:6%;align-items:center}
+#firstPress h1{font:500 clamp(36px,5vw,68px)/1.06 Georgia,serif;letter-spacing:-.035em;margin:16px 0 10px;color:inherit;overflow-wrap:anywhere}#firstJacket{width:100%;aspect-ratio:1;height:auto;display:block;background:50%/cover url(data:image/webp;base64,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)}
+#firstPress p{margin:14px 0 22px;font:normal 18px/1.84 Georgia,"Songti SC",serif}#firstPress i{font:italic 25px/1.2 Georgia,serif}#firstPress small,#firstPress a,#firstPress summary{color:var(--iv-gold-ink,#806132);text-decoration:none}#firstPress small{letter-spacing:.13em}#firstPress summary{cursor:pointer;width:fit-content;font-weight:500;padding:8px 0}#firstPress li{font-size:15px;margin:5px 0}
+#firstRoute a{display:block;padding:8px 0}#firstRoute img{width:min(50vw,300px)}html[data-theme=dark] #firstPress :is(summary,small,a){color:#ddc495}
+#bootStatus{margin:auto;text-align:center;font:14px/1.5 system-ui,sans-serif;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:19;border-radius:28px;box-shadow:0 4px 24px #12110e20;background:#f6f3ed;color:#483a29;width:max-content;max-width:94%;padding:11px 16px}#bootStatus button{margin-left:8px;border:0;background:transparent;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer}
+@media(max-width:760px){.firstLoad .bar-inner{justify-content:center;font-size:14px;gap:10px}.firstLoad .bar nav{width:100%;gap:4px;padding:12px 0;background:#81735912;border-radius:25px}#firstSample{display:block;text-align:center}#firstJacket{margin:0 auto 15px;width:min(70vw,310px)}#firstPress p{font-size:16px;text-align:left;max-width:24em;margin:12px auto}#firstPress details{width:fit-content;margin:auto;text-align:left}#firstPress summary{margin:auto}#firstPress h1{margin:10px 0;font-size:36px}#firstPress i{font-size:20px}#firstPress{margin-top:14px}}
+:root #firstPress h1,:root #firstPress i{font-family:var(--roman,Georgia,serif)}
+:root #firstPress h1{letter-spacing:-.044em;font-size:clamp(42px,11.5vw,72px)}
+:root #firstPress small{font:600 19px/1.3 var(--font-display,serif)}
+:root #firstPress p{font-family:var(--font-display,serif);letter-spacing:.012em;font-weight:400}
+:root #firstPress details summary{list-style:none;font:500 16px/1.3 system-ui,sans-serif;background:var(--iv-gold-ink,#795936);color:var(--paper,#fff);padding:13px 22px}
+:root #firstPress summary::-webkit-details-marker{display:none}
+:root #firstPress details{margin-bottom:13px}
+:root #bootStatus{bottom:auto;top:6px;z-index:2001;font-size:13px;pointer-events:none}
+:root #bootStatus button{pointer-events:auto}
+
+</style>
 </head>
 <body>
 <header class="bar"><div class="wrap bar-inner">
@@ -131,11 +145,12 @@
 <div id="appearanceMenu" role="menu" aria-label="外观" aria-hidden="true">
 <button type="button" tabindex="-1" role="menuitemradio" data-tone="light"><i aria-hidden="true"></i>白金</button>
 <button type="button" tabindex="-1" role="menuitemradio" data-tone="dark"><i aria-hidden="true"></i>夜金</button>
+<button type="button" tabindex="-1" role="menuitemradio" data-tone="mist"><i aria-hidden="true"></i>雾青</button>
 <button type="button" tabindex="-1" role="menuitemradio" data-tone="system"><i aria-hidden="true"></i>跟随系统</button>
 </div>
 </div></header>
 <main id="page" class="wrap"><noscript>请启用 JavaScript 浏览唱片。</noscript>
-<div class="ivPending" id="bootStatus" role="status" hidden><span>正在加载唱片…</span> <button type="button" hidden>重新加载</button></div></main>
+<section id="firstPress"><div id="firstSample" hidden><div><img id="firstJacket" width="600" height="600" alt="Mama’s Gun" fetchpriority="high"></div><div><small>今日推荐</small><h1 lang="en">Mama’s Gun</h1><i>Erykah Badu</i>　2000<div class="ivChinese" lang="zh-Hans">妈妈的枪 · 艾瑞卡·巴杜</div><p>《Green Eyes》开头，她说眼睛发绿是因为爱吃蔬菜。这个借口真俏皮，配上老唱片里那种轻快的腔调，几乎就能体面地告别了。可巴杜给这首歌留了十分钟。换过几回伴奏，先前那个急于撇清嫉妒的人，终于肯让对方知道自己有多在乎。</p><details><summary>看曲目</summary><ol><li>Penitentiary Philosophy</li><li>Didn't Cha Know</li><li>My Life</li><li>...&amp; On</li><li>Cleva (feat. Roy Ayers)</li><li>Hey Sugah (Interlude)</li><li>Booty</li><li>Kiss Me On My Neck</li><li>A.D. 2000</li><li>Orange Moon</li><li>In Love With You (feat. Stephen Marley)</li><li>Bag Lady</li><li>Time's A  Wastin</li><li>Green Eyes</li></ol></details><a target="_blank" rel="noopener noreferrer" href="https://music.163.com/#/search/m/?s=Erykah%20Badu%20Mama%27s%20Gun&amp;type=10">网易云搜索 ↗</a></div></div><div id="firstRoute" hidden></div></section><div id="bootStatus" role="status" hidden><span>正在打开曲库</span> <button type="button" hidden>重试</button></div></main>
 <div id="book" hidden></div>
 <div class="notice" role="status" id="notice" hidden></div>
 <script>
@@ -144,65 +159,154 @@ if(window.matchMedia && matchMedia('(min-width:900px)').matches && !(navigator.d
 }
 </script>
 <script>
-// Keep this loader readable by older WebViews even when an application script cannot run.
-(function () {
-  'use strict';
-  window.iveBootWait = true;
-  var page = document.getElementById('page');
-  var status = document.getElementById('bootStatus');
-  var text = status.querySelector('span');
-  var retry = status.querySelector('button');
-  var finished = false;
-  var slow = setTimeout(function () { status.hidden = false; }, 650);
-  var stalled = setTimeout(function () { retry.hidden = false; }, 10000);
-  retry.onclick = function () { window.location.reload(); };
-
-  function end(error) {
-    if (finished) return;
-    finished = true;
-    clearTimeout(slow);
-    clearTimeout(stalled);
-    if (error) {
-      console.error(error);
-      text.textContent = '唱片加载失败';
-      status.hidden = retry.hidden = page.hidden = false;
-      if (!status.parentNode) page.appendChild(status);
-    } else if (status.parentNode) {
-      status.parentNode.removeChild(status);
-    }
+// ES5 on purpose. A stalled file should not invalidate the other five requests.
+(function(){
+ 'use strict';
+ window.iveBootWait=true;
+ var page=document.getElementById('page'),status=document.getElementById('bootStatus'),text=status.querySelector('span'),button=status.querySelector('button');
+ var first=document.getElementById('firstPress'),sample=document.getElementById('firstSample'),alt=document.getElementById('firstRoute');
+ var files=[],started=false,failStart=false,then=Date.now(),seed='r1175',guest=true;
+ var html=document.documentElement;
+ try{
+  var local=localStorage.getItem('ivealbums:collection:v2')||localStorage.getItem('listening-archive-v1');
+  if(local){
+   var state=JSON.parse(local),date=new Date(),pad=function(n){return n<10?'0'+n:String(n)};
+   var today=[date.getFullYear(),pad(date.getMonth()+1),pad(date.getDate())].join('-');
+   guest=!!(state.today&&state.today.date===today&&state.today.id===seed);
+   if(state.today&&state.today.date===today)seed=state.today.id
   }
-  function load(path, attempt) {
-    var script = document.createElement('script');
-    script.src = './' + path + '.js?v=a453c5d86715' + (attempt ? '&retry=' + Date.now() : '');
-    script.onload = function () {
-      if (finished || --pending) return;
-      try {
-        if (!window.LISTENING_CATALOG || !window.IVE_DATA || !window.IVE_MONTHS ||
-            !window.IV_NEW || !window.IveCollection || !window.IveDiary || !window.IveSources || !window.IveStart) {
-          throw new Error('Ivealbums startup dependency unavailable');
-        }
-        window.IveStart();
-        end();
-      } catch (error) { end(error); }
+ }catch(_){}
+ var existing='',mounted=false;
+ function paint(){
+  if(started)return;
+  var key=location.hash.slice(1)||'today',isHome=key==='today',parts=key.split('/'),id=isHome?seed:parts[1];
+  var album=isHome&&guest||parts[0]==='album'&&id==='r1175';
+  sample.hidden=!album;alt.hidden=!!album;
+  if(album){
+   if(!mounted){
+    mounted=true;
+    var hero=document.getElementById('firstJacket');
+    var slow=navigator.connection&&(navigator.connection.saveData||/2g/.test(navigator.connection.effectiveType));
+    hero.onerror=function(){this.onerror=null;this.src='./thumbs/r1175.webp'};
+    hero.src=slow?'./thumbs/r1175.webp':'./covers/r1175.jpg';
+    if(parts[0]==='album')sample.querySelector('details').open=true
+   }
+   return
+  }
+  var items=(window.LISTENING_CATALOG||[]).concat(window.IV_NEW?window.IV_NEW.items:[]),x=null;
+  if(parts[0]==='album'||isHome)for(var i=0;i<items.length;i++)if(items[i].id===id){x=items[i];break}
+  var title=({archive:'唱片史',search:'搜索',library:'曲库',guide:'听觉漫游',shelf:'我的唱片集',issues:'唱片专题',monthly:'独立月刊',album:'专辑曲目'})[parts[0]]||'今日推荐';
+  var sig=key+'|'+(x?x.id:items.length?'browse':'');
+  if(sig===existing)return;
+  existing=sig;alt.innerHTML='';
+  var h=document.createElement('h1');h.textContent=x?x.n:title;alt.appendChild(h);
+  if(x){
+   var name=document.createElement('p');name.textContent=x.a+' · '+x.y;alt.appendChild(name);
+   var image=new Image();image.alt='';image.src=x.cover||x.art;alt.appendChild(image);
+   var a=document.createElement('a');a.textContent='网易云搜索 ↗';a.href='https://music.163.com/#/search/m/?s='+encodeURIComponent(x.a+' '+x.n)+'&type=10';alt.appendChild(a)
+  }else if(parts[0]==='library'&&items.length){
+   for(var j=0;j<8&&j<items.length;j++){
+    var link=document.createElement('a');link.href='#album/'+items[j].id;link.textContent=items[j].n+' · '+items[j].a;alt.appendChild(link)
+   }
+  }else{
+   var back=document.createElement('a');back.href='#album/r1175';back.textContent='先听一张 · Mama’s Gun →';alt.appendChild(back)
+  }
+ }
+ function progress(){
+  if(started)return;
+  var n=0,waiting=false,recovering=false;
+  for(var j=0;j<files.length;j++){
+   var r=files[j];if(r.ok)n++;else if(r.failed)waiting=true;else if(r.tries>1)recovering=true
+  }
+  if(n===files.length){
+   started=true;
+   window.removeEventListener('hashchange',paint);
+   window.removeEventListener('online',again);
+   html.classList.remove('firstLoad');
+   try{
+    var expanded=!sample.hidden&&sample.querySelector('details').open;
+    if(expanded&&(!location.hash||location.hash==='#today'))history.replaceState(history.state,'','#album/r1175');
+    window.IveStart();
+    if(status.parentNode)status.parentNode.removeChild(status)
+   }catch(e){
+    failStart=true;console.error(e);
+    if(!first.parentNode)page.appendChild(first);
+    if(!status.parentNode)page.appendChild(status);
+    text.textContent='页面未能启动';button.textContent='重新打开';status.hidden=button.hidden=false
+   }
+   return
+  }
+  paint();
+  if(!waiting&&!recovering&&Date.now()-then<1600)return;
+  status.hidden=false;button.hidden=!waiting;
+  text.textContent=(waiting?'曲库未载完':recovering?'正在重新连接':'正在打开曲库')+' · '+n+' / '+files.length
+ }
+ function again(){
+  if(failStart){window.location.reload();return}
+  if(started)return;
+  for(var j=0;j<files.length;j++)if(files[j].failed)load(files[j],true);
+  progress()
+ }
+ button.onclick=again;
+ window.addEventListener('online',again);
+ window.addEventListener('hashchange',paint);
+ window.addEventListener('pageshow',function(e){if(e.persisted&&!started)again()});
+ function load(r,manual){
+  r.failed=false;
+  var no=++r.tries,timeout,settled=false,req,node;
+  var url='./'+r.file+'?v='+r.v+(no>1?'&again='+Date.now():'');
+  function reset(){
+   clearTimeout(timeout);timeout=setTimeout(failed,no===1?6700:17500)
+  }
+  function done(){
+   if(r.ok||started||settled)return;
+   settled=true;clearTimeout(timeout);r.ok=true;r.failed=false;
+   if(r.css){node.media='all';html.classList.remove('firstLoad')}
+   progress()
+  }
+  function failed(){
+   if(r.ok||started||settled)return;
+   clearTimeout(timeout);settled=true;
+   if(req)req.abort();
+   if(node&&node.parentNode)node.parentNode.removeChild(node);
+   if(no===1&&!manual){load(r,false)}else{r.failed=true}
+   progress()
+  }
+  reset();
+  try{
+   if(r.key&&location.protocol!=='file:'){
+    req=new XMLHttpRequest();req.open('GET',url,true);req.onprogress=reset;
+    req.onerror=failed;req.ontimeout=failed;
+    req.onload=function(){
+     if(settled||r.ok||started)return;
+     try{
+      if(req.status!==200)throw Error('data status');
+      var body=req.responseText.trim(),at=body.indexOf('=');
+      if(body.slice(0,at).trim()!=='window.'+r.key)throw Error('data shape');
+      var value=JSON.parse(body.slice(at+1).replace(/;\s*$/,''));
+      if(!value||r.key==='IVE_DATA'&&!value.specialIssues||r.key==='IV_NEW'&&!value.items||r.key==='LISTENING_CATALOG'&&!value.length||r.key==='IVE_MONTHS'&&!value.length)throw Error('data missing');
+      window[r.key]=value
+     }catch(e){failed();return}
+     done()
     };
-    script.onerror = function () {
-      if (finished) return;
-      if (attempt) return end(new Error('Failed to load ' + path));
-      setTimeout(function () { if (!finished) load(path, 1); }, 350);
-    };
-    document.head.appendChild(script);
-  }
-
-  var files = ['data/catalog', 'data/reader', 'data/monthly', 'data/expansion'];
-  // Precompiled syntax for engines predating optional chaining. No browser sniffing.
-  if (window.globalThis && String.prototype.replaceAll && Object.fromEntries) {
-    files.push('assets/private', 'assets/private-ui', 'assets/collection', 'assets/diary', 'assets/sources', 'assets/app-r4');
-  } else {
-    files.push('assets/legacy-r4');
-  }
-  var pending = files.length;
-  for (var i = 0; i < files.length; i++) load(files[i], 0);
+    req.send();return
+   }
+   if(r.css){
+    node=document.createElement('link');node.rel='stylesheet';node.media='print';node.href=url;
+    node.onload=function(){if(node.sheet)done();else failed()}
+   }else{
+    node=document.createElement('script');node.src=url;
+    node.onload=function(){if(r.key?window[r.key]:window.IveStart&&window.IveCollection&&window.IveDiary&&window.IveSources)done();else failed()}
+   }
+   node.onerror=failed;document.head.appendChild(node)
+  }catch(e){failed()}
+ }
+ files=[{"file":"assets/reader-ui.css","css":true,"v":"b9ab2cf99e6e","tries":0},{"file":"assets/legacy-r4.js","v":"3eb0c44dd9f4","tries":0},{"file":"data/catalog.js","key":"LISTENING_CATALOG","v":"acecfe16a406","tries":0},{"file":"data/reader.js","key":"IVE_DATA","v":"db4c24b91f66","tries":0},{"file":"data/expansion.js","key":"IV_NEW","v":"16c9bc63672f","tries":0},{"file":"data/monthly.js","key":"IVE_MONTHS","v":"aff069e11da8","tries":0}];
+ paint();
+ for(var i=0;i<files.length;i++)load(files[i],false);
+ setTimeout(progress,1650)
 })();
+
 </script>
 
 <script async src="./assets/analytics.js?v=b7ea2c317b07" data-website-id="1c6addc7-c5b1-4c86-ba25-4bf45ec41df4"></script>

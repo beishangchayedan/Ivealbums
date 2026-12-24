@@ -362,7 +362,7 @@ function daily(force=false){
  state.today={id:x.id,date:dateKey(),skip};state.recent=[{day:day(),id:x.id},...state.recent].slice(0,60);
  persist();return x
 }
-// Mobile selects 176px lists and 360px detail jackets. Always keep the original as a fallback.
+// Respect the actual pixel density of each sleeve, independently of network concurrency.
 const compactMode=innerWidth<900||navigator.deviceMemory<=2||!!navigator.connection?.saveData;
 const offlineAssets=typeof window.ivSleeve==='function';
 const pendingCovers=new Set(),localWatch=new Set(),fetchingCovers=new Map(),heldCovers=new Set();
@@ -373,11 +373,19 @@ function fullArt(x){
  if(x.month)return offlineAssets?'data:image/jpeg;base64,'+document.getElementById('month-'+x.id).textContent:x.cover;
  return offlineAssets?window.ivSleeve(x):x.cover
 }
-function artwork(x,full){
+const jacketWidth=new WeakMap();
+function artwork(x,full,img){
  if(offlineAssets)return fullArt(x);
- if(compactMode&&!full)return 'lite/'+x.id+'.webp';
- if(x.added||!compactMode&&(full||x.month))return fullArt(x);
- return 'thumbs/'+x.id+'.webp'
+ if(x.added)return fullArt(x);
+ const lite='lite/'+x.id+'.webp',mid='thumbs/'+x.id+'.webp';
+ const net=navigator.connection,save=net?.saveData||/^(slow-)?2g$/.test(net?.effectiveType);
+ if(save)return full?mid:lite;
+ if(!img)return full?fullArt(x):lite;
+ const w=jacketWidth.get(img)||(full?300:compactMode?Math.min(240,innerWidth*.44):180);
+ const pixels=w*Math.min(3,window.devicePixelRatio||1);
+ if(full&&pixels>370||w>250&&pixels>400)return fullArt(x);
+ if(full||pixels>186||w>=160)return mid;
+ return lite
 }
 function visibleArt(img,range){
  if(!img.isConnected||img.closest('[hidden]'))return false;
@@ -394,10 +402,13 @@ function attachCover(img){
  if(!img.isConnected||img.hasAttribute('src'))return;
  const album=get(img.dataset.sleeve||img.dataset.cover);
  if(!album)return;
- const src=artwork(album,img.hasAttribute('data-large'));
+ const src=artwork(album,img.hasAttribute('data-large'),img);
  if(!src){if(offlineAssets)window.ivWaitCover(img,album);return}
  // Limit actual in-flight requests. A hung image may neither load nor fail.
- let finished=false,repeat=false,timeout;
+ let finished=false,timeout;
+ const mid='thumbs/'+album.id+'.webp',lite='lite/'+album.id+'.webp';
+ const alternatives=offlineAssets?[]:[...new Set([mid,fullArt(album),lite])].filter(u=>u&&u!==src);
+ const ready=()=>{img.hidden=false;img.closest('.cover,.spotlight-cover')?.classList.remove('error');done()};
  const done=()=>{
   if(finished)return;
   finished=true;clearTimeout(timeout);
@@ -405,18 +416,14 @@ function attachCover(img){
   wakeCovers()
  };
  function failed(){
-  if(!repeat&&img.isConnected){
-   repeat=true;
-   const other=fullArt(album);
-   if(other&&other!==src){load(other);return}
-   if(!offlineAssets&&src.indexOf('?')<0){load(src+'?retry=1');return}
-  }
+  if(finished)return;
+  if(img.isConnected&&alternatives.length){load(alternatives.shift());return}
   done();img.removeAttribute('src');heldCovers.delete(img);img.dataset.jacketError='1'
  }
  function load(url){
-  clearTimeout(timeout);timeout=setTimeout(failed,7200);img.src=url
+  img.hidden=false;clearTimeout(timeout);timeout=setTimeout(failed,6200);img.src=url
  }
- img.onload=done;img.onerror=failed;img.decoding='async';img.loading='eager';
+ img.onload=ready;img.onerror=failed;img.decoding='async';img.loading='eager';
  heldCovers.add(img);if(compactMode&&heldCovers.size>17){if(heldCovers.size>26)scanArt();else{clearTimeout(recycleTimer);recycleTimer=setTimeout(scanArt,115)}}fetchingCovers.set(img,done);delete img.dataset.jacketError;load(src)
 }
 function wakeCovers(){
@@ -448,6 +455,7 @@ const nearCover=typeof IntersectionObserver!=='function'?null:new IntersectionOb
  let mayTrim=false;
  for(const c of changes){
   const inside=c.isIntersecting||c.intersectionRatio>0;
+  if(inside&&c.boundingClientRect.width)jacketWidth.set(c.target,c.boundingClientRect.width);
   if(inside)awaySince.delete(c.target);
   else if(compactMode){awaySince.set(c.target,performance.now());mayTrim=true}
   noticeImage(c.target,inside)
@@ -711,10 +719,18 @@ function enhanceDepthPicker(){
  b.innerHTML=mlIcon('group')+'<span>'+E(sel.options[sel.selectedIndex].text)+'</span>'+mlIcon('down');
  root.replaceWith(b);
 }
-let warmGenres=0;
+let warmGenres=0,preparedGenres=null,groupPrimed=false;
 function warmFilters(){
- if(!window.requestIdleCallback||mlCounts||warmGenres)return;
- warmGenres=requestIdleCallback(deadline=>{warmGenres=0;if(!document.hidden&&route==='library'&&!term&&!mlCounts&&deadline.timeRemaining()>9)mlStyles()})
+ if(warmGenres||preparedGenres||groupPrimed||navigator.connection?.saveData)return;
+ warmGenres=requestAnimationFrame(()=>{
+  const prepare=()=>{
+   warmGenres=0;
+   if(document.hidden||route!=='library'||term||mlMenu||!mlData.group||groupPrimed)return;
+   groupPrimed=true;
+   mlOpen(null,'group',true)
+  };
+  if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:135});else setTimeout(prepare,72)
+ })
 }
 function mlStyles(){
  if(mlCounts)return mlCounts;
@@ -722,7 +738,7 @@ function mlStyles(){
  const favourites=[/blond|voodoo|mama's gun/i,/1989|anti$|thriller/i,/abbey road|nevermind|london calling/i,/kind of blue|love supreme/i,/damn\.|illmatic|graduation/i,/discovery|random access memories|play$/i,/in rainbows|ok computer|is this it/i,/blue$|freewheelin/i,/off the wall|songs in the key/i,/dark side|revolver/i,/music for airports|ambient|vespertine/i,/ramones|unknown pleasures/i,/master of puppets|paranoid/i,/exodus|legend$|catch a fire/i];
  const used=new Set();
  return mlCounts=groups.map((g,i)=>{
-  const members=records.filter(x=>groupMap.get(x.id).includes(g)),pics=[];
+  const members=records.filter(x=>groupMap.get(x.id).includes(g)),pics=[];genreLists.set(g,members);
   const add=x=>{if(x&&!used.has(x.id)&&pics.length<2){pics.push(x.id);used.add(x.id)}};
   for(const x of members)if(favourites[i]?.test(x.n))add(x);
   add(members[Math.floor(members.length*.41)]);add(members[Math.floor(members.length*.61)]);
@@ -756,7 +772,7 @@ function mlPick(k,v){
  else if(k==='guide')sourceFilter=v;
  display=36;facets();paintList();mlReveal(page.querySelector('#list .rack'));
 }
-function mlDismiss(now=false){
+function mlDismiss(now=false,refocus=true){
  if(!mlMenu)return;
  const m=mlMenu,{root,btn,shade,panel}=m;
  if(!m.closed){
@@ -767,28 +783,35 @@ function mlDismiss(now=false){
   document.documentElement.classList.remove('mlLocked');
   window.removeEventListener('resize',m.position);
   window.visualViewport?.removeEventListener('resize',m.position);
-  if(!now&&btn.isConnected)btn.focus({preventScroll:true});
+  if(refocus&&!now&&btn.isConnected)btn.focus({preventScroll:true});
  }
  if(now||mlReduced()){root.remove();mlMenu=null;return}
  setTimeout(()=>{root.remove();if(mlMenu===m)mlMenu=null},205)
 }
 
-function mlOpen(btn,k){
- mlDismiss(true);
- const root=document.createElement('dialog'), rows=mlRows(k), chosen=mlCurrent(k);
+function mlOpen(btn,k,prepare=false){
+ if(!prepare)mlDismiss(true);
+ const rows=mlRows(k),chosen=mlCurrent(k);
+ const cached=k==='group'&&preparedGenres&&preparedGenres.value===chosen?preparedGenres.root:null;
+ if(k==='group'&&preparedGenres){
+  if(!cached)preparedGenres.root.remove();
+  preparedGenres=null
+ }
+ const root=cached||document.createElement('dialog');
  const [title,en]=({add:['添加唱片','Collection'],sort:['排序','Sort by'],group:['全部风格','Genres'],tag:['细分曲风','Styles'],period:['年代','Decades'],chapter:['篇章','Chapters'],guide:['榜单','Charts'],depth:['听觉漫游','Explore']})[k];
  const isStyle=k==='depth'||k==='group',wide=isStyle||k==='tag'||k==='chapter';
  const canSearch=k==='tag'&&rows.length>10,duo=wide&&rows.length>8;
  const groupList=isStyle?mlStyles():null;
- root.className='mlPortal';root.id='mlPicker';
+ if(cached){root.removeAttribute('open');root.removeAttribute('inert');root.removeAttribute('aria-hidden');root.style.cssText=''}
+ root.className='mlPortal';if(!prepare)root.id='mlPicker';
  root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','mlTitle');
- root.innerHTML='<div class="mlShade"></div><div class="mlPanel'+(duo?' mlDuo':'')+'" data-kind="'+k+'">'+
+ if(!cached)root.innerHTML='<div class="mlShade"></div><div class="mlPanel'+(duo?' mlDuo':'')+'" data-kind="'+k+'">'+
   '<div class="mlCap"><div class="mlHandle"></div><div class="mlTop"><h2 id="mlTitle">'+E(title)+'<i>'+en+'</i></h2>'+
   '<button type="button" class="mlClose" aria-label="关闭">'+mlIcon('close')+'</button></div></div>'+
   (canSearch?'<label class="mlNarrow">'+mlIcon('search')+'<input type="search" aria-label="查找细分曲风" placeholder="查找曲风" autocomplete="off" maxlength="80" enterkeyhint="search"></label>':'')+
   '<div class="mlRows" role="group" aria-label="'+E(title)+'"></div></div>';
  const panel=root.querySelector('.mlPanel'),list=root.querySelector('.mlRows'),shade=root.querySelector('.mlShade'),query=root.querySelector('input');
- const m=mlMenu={root,panel,btn,shade,closed:false,position};
+ const m={root,panel,btn,shade,closed:false,position};
  const tagCounts=new Map();
  if(k==='tag')for(const album of records){
   if(group&&!groupMap.get(album.id).includes(group))continue;
@@ -798,7 +821,7 @@ function mlOpen(btn,k){
  if(isStyle)groups.forEach((g,i)=>recordsByGenre.set(g,groupList[i]));
  function item([v,label]){
   const style=recordsByGenre.get(label),check=chosen===v;
-  const images=style?.pics.map((id,i)=>'<img alt="" width="35" height="35" decoding="async" src="lite/'+E(id)+'.webp">').reverse().join('');
+  const images=style?.pics.map((id,i)=>'<img alt="" width="35" height="35" decoding="async" fetchpriority="low" data-jacket="lite/'+E(id)+'.webp">').reverse().join('');
   const art=images?'<span class="mlPair" aria-hidden="true">'+images+'</span>':k==='add'?mlIcon(v==='add'?'plus':'suggest'):'';
   const count=k==='group'?(style?style.n:records.length):null;
   return '<button class="mlChoice" type="button" data-ml-choice="'+E(v)+'" data-value="'+E(v)+'"'+
@@ -811,7 +834,18 @@ function mlOpen(btn,k){
   list.innerHTML=sel.length?sel.map(item).join(''):'<p role="status" class="mlNone">没有匹配的曲风</p>';
   list.scrollTop=0;
  }
- show();
+ if(!cached)show();
+ if(prepare){
+  preparedGenres={root,value:chosen};
+  root.querySelector('h2').removeAttribute('id');
+  root.setAttribute('aria-hidden','true');root.setAttribute('inert','');
+  root.style.cssText='visibility:hidden;pointer-events:none;contain:strict;position:fixed';
+  root.setAttribute('open','');document.body.appendChild(root);
+  setTimeout(()=>{if(preparedGenres?.root===root)root.remove()},120);
+  return
+ }
+ mlMenu=m;
+ if(cached)root.querySelector('h2').id='mlTitle';
  function position(){
   if(m.closed)return;
   if(!btn.isConnected){mlDismiss(true);return}
@@ -853,6 +887,15 @@ function mlOpen(btn,k){
  // Start from the trigger on desktop. On touch, the entire sheet follows the hand.
  if(!panel.animate)void panel.offsetWidth;
  root.classList.add('mlOn');prism.panel(panel,mlSmall());
+ if(isStyle)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  const images=Array.from(list.querySelectorAll('img[data-jacket]'));
+  function batch(){
+   if(m.closed||!root.isConnected)return;
+   for(const img of images.splice(0,3))img.src=img.dataset.jacket;
+   if(images.length)requestAnimationFrame(batch)
+  }
+  batch()
+ }));
  if(query){
   let composing=false;
   query.oncompositionstart=()=>{composing=true};
@@ -874,8 +917,12 @@ function mlOpen(btn,k){
   if(e.target.closest('.mlClose')){mlDismiss();return}
   const opt=e.target.closest('[data-ml-choice]');if(!opt||m.closed)return;
   const v=opt.dataset.mlChoice;
-  mlDismiss();
-  if(v!==chosen)mlPick(k,v)
+  const selecting=v!==chosen&&fields.includes(k);
+  mlDismiss(false,!selecting);
+  if(v!==chosen)mlPick(k,v);
+  if(selecting&&btn.isConnected)requestAnimationFrame(()=>{
+   if(!mlMenu?.root.open&&document.activeElement===document.body&&btn.isConnected)btn.focus({preventScroll:true})
+  })
  });
  root.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229||e.metaKey||e.ctrlKey||e.altKey)return;
@@ -1296,7 +1343,7 @@ const groups=['R&B 与灵魂','流行','摇滚','爵士与融合','嘻哈与说�
 if(indexCatalog(records) && JSON.stringify(extra.sets.map(s=>[s.id,s.group]))==="[[\"choreo\",\"流行\"],[\"youth\",\"流行\"],[\"solos\",\"流行\"],[\"seoul\",\"独立与另类\"],[\"before\",\"迷幻与前卫\"],[\"japan\",\"朋克与新浪潮\"],[\"jpday\",\"独立与另类\"],[\"jpnow\",\"流行\"],[\"jplens\",\"氛围与实验\"],[\"jpmix\",\"氛围与实验\"],[\"land\",\"摇滚\"],[\"rehearse\",\"摇滚\"],[\"landscape\",\"民谣与唱作\"],[\"island\",\"雷鬼与世界音乐\"],[\"oldtw\",\"放克与迪斯科\"],[\"pen\",\"民谣与唱作\"],[\"twbeat\",\"R&B 与灵魂\"],[\"brasil\",\"雷鬼与世界音乐\"],[\"brnow\",\"雷鬼与世界音乐\"],[\"cross\",\"雷鬼与世界音乐\"],[\"euro\",\"迷幻与前卫\"],[\"brit\",\"独立与另类\"],[\"pulse\",\"电子与舞曲\"],[\"jazz\",\"爵士与融合\"],[\"roads\",\"民谣与唱作\"],[\"room\",\"独立与另类\"],[\"noise\",\"硬摇滚与金属\"],[\"verse\",\"嘻哈与说唱\"],[\"after\",\"民谣与唱作\"],[\"krstory\",\"流行\"],[\"krpostcard\",\"放克与迪斯科\"],[\"krassembly\",\"民谣与唱作\"],[\"krgroove\",\"R&B 与灵魂\"],[\"krstage\",\"摇滚\"],[\"krclub\",\"独立与另类\"],[\"jpbare\",\"朋克与新浪潮\"],[\"twsun\",\"流行\"],[\"twband\",\"摇滚\"],[\"twstreet\",\"独立与另类\"],[\"twletters\",\"流行\"],[\"twroom\",\"流行\"],[\"twheadphones\",\"流行\"],[\"twsoft\",\"独立与另类\"],[\"twcinema\",\"氛围与实验\"],[\"glprog\",\"迷幻与前卫\"],[\"gliron\",\"硬摇滚与金属\"],[\"glfold\",\"氛围与实验\"],[\"glodd\",\"朋克与新浪潮\"],[\"glbrass\",\"爵士与融合\"],[\"glfilm\",\"氛围与实验\"],[\"glwords\",\"民谣与唱作\"],[\"glroots\",\"民谣与唱作\"],[\"glroutes\",\"雷鬼与世界音乐\"],[\"glblocks\",\"嘻哈与说唱\"],[\"glpixel\",\"电子与舞曲\"],[\"limbs\",\"电子与舞曲\"],[\"windows\",\"民谣与唱作\"],[\"sleeve\",\"民谣与唱作\"],[\"brass\",\"R&B 与灵魂\"],[\"pressure\",\"硬摇滚与金属\"],[\"cast\",\"嘻哈与说唱\"],[\"airwaves\",\"独立与另类\"]]"){
  mlCounts=[{"pics":["r1166","r1175"],"n":198},{"pics":["r721","r1423"],"n":441},{"pics":["r272","r633"],"n":522},{"pics":["r255","r261"],"n":107},{"pics":["r984","r1247"],"n":162},{"pics":["r1128","r1195"],"n":201},{"pics":["r1023","r1162"],"n":312},{"pics":["r276","r452"],"n":253},{"pics":["r509","r629"],"n":87},{"pics":["r268","r500"],"n":145},{"pics":["r943","r1191"],"n":188},{"pics":["r585","r637"],"n":121},{"pics":["r443","r763"],"n":74},{"pics":["r533","r534"],"n":82}];
 }
-const groupMap=new Map();
+const groupMap=new Map(),genreLists=new Map();
 for(const x of records) {
  const styles=styleGroups(x);
  if(!x.added)groupMap.set(x.id,styles);
@@ -1322,13 +1369,14 @@ const fields=['group','tag','period','chapter','guide'];
 const tagCompare=window.Intl&&Intl.Collator?new Intl.Collator('zh-CN').compare:(a,b)=>a.localeCompare(b);
 const sortedTags=[...tags].sort((a,b)=>tagCompare(a[1],b[1]));
 const facetTags=new Map();
+const decadeBounds=[Math.min,Math.max].map(fn=>Math.floor(fn(...records.map(x=>Number(x.y)))/10));
 function facets(){
- const yearMin=Math.floor(Math.min(...records.map(x=>Number(x.y)))/10);
- const yearMax=Math.floor(Math.max(...records.map(x=>Number(x.y)))/10);
+ const yearMin=decadeBounds[0];
+ const yearMax=decadeBounds[1];
  const decades=Array.from({length:yearMax-yearMin+1},(_,i)=>[String(yearMax-i),(yearMax-i)*10+' 年代']);
  const chapters=chapterInfo.map((v,i)=>[String(i+1),v.name]).concat([['series','R&B 专题']]);
  if(!facetTags.has(group)){
-  const possible=new Set(flattenBy(records.filter(x=>!group||groupMap.get(x.id).includes(group)),x=>x.tags));
+  const possible=new Set(flattenBy(genreLists.get(group)||records.filter(x=>!group||groupMap.get(x.id).includes(group)),x=>x.tags));
   facetTags.set(group,sortedTags.filter(([t])=>possible.has(t)))
  }
  const genres=facetTags.get(group);
@@ -1555,10 +1603,10 @@ function paintList(update=false,typing=false){
  if(waitingForSongs)searchPending();
  const host=document.getElementById('list'),prior=host.ivNarrow;
  const less=typing&&prior&&!!waitingForSongs===prior.wait&&prior.words.every((w,i)=>words[i]?.startsWith(w));
- const candidates=less?prior.items:records;
+ const candidates=less?prior.items:(group&&genreLists.has(group)?genreLists.get(group):records);
  const items=[];host.ivNarrow=words.length?{items,words,wait:!!waitingForSongs}:null;
  for(const x of candidates){
-  if((sourceFilter&&!selected(x.id).includes(sourceFilter))||(group&&!groupMap.get(x.id).includes(group))||(chapter&&(chapter==='series'?!x.feature:(!x.chapters.includes(+chapter)&&spotChapters.get(x.id)!==+chapter)))||(tag&&!x.tags.includes(tag))||(period&&!String(x.y).startsWith(period)))continue;
+  if((sourceFilter&&!selected(x.id).includes(sourceFilter))||(group&&candidates!==genreLists.get(group)&&!groupMap.get(x.id).includes(group))||(chapter&&(chapter==='series'?!x.feature:(!x.chapters.includes(+chapter)&&spotChapters.get(x.id)!==+chapter)))||(tag&&!x.tags.includes(tag))||(period&&!String(x.y).startsWith(period)))continue;
   if(!words.length){found.push(x);continue}
   const text=albumText(x),missing=words.length===1?(text.includes(words[0])?[]:words):words.filter(w=>!text.includes(w));
   if(!missing.length){found.push(x);items.push(x);continue}
@@ -1567,7 +1615,7 @@ function paintList(update=false,typing=false){
   if(track!==-1){items.push(x);also.push(x);matches.set(x.id,lookup(x)[track]||titleAt(x,track))}
  }
  found.push(...also);
- const res=filtered(found,filter);if(sortBy)res.sort(orders[sortBy][1]);
+ const res=filter==='all'?found:filtered(found,filter);if(sortBy)res.sort(orders[sortBy][1]);
  const list=document.getElementById('list'),prev=list.ivList;
  if(typing&&prev?.rack&&prev.mode===filter&&prev.count===found.length&&prev.res.length===res.length&&prev.end<=display&&prev.display===display&&!list.querySelector('.ivPending')&&res.every((x,i)=>prev.res[i]===x)&&matches.size===prev.matches.size&&Array.from(matches).every(([id,m])=>{const old=prev.matches.get(id);return old&&m.no===old.no&&m.disc===old.disc&&m.t===old.t}))return;
  if(prev)cancelAnimationFrame(prev.frame);
@@ -1628,7 +1676,7 @@ function paintList(update=false,typing=false){
   v.gap=v.end=Math.floor((Math.min(at,pos.heights.length)-72)/36)*36;
   rack.innerHTML=pos.heights.slice(0,v.end).map(h=>'<i style="height:'+Number(h)+'px" aria-hidden="true"></i>').join('')
  }
- appendLibrary(v,reuse?0:at>=0?Math.max(36,at+18-v.end):compactMode?8:12);
+ appendLibrary(v,reuse?0:at>=0?Math.max(36,at+18-v.end):prev?(compactMode?6:8):compactMode?8:12);
  if(at>=0&&at<v.end){
   const card=rack.children[at];
   const adjust=left=>{
@@ -1698,7 +1746,7 @@ function appendLibrary(v,count=36){
   const i=v.end++;
   html+=libraryCard(v,res[i],i)
  }
- if(html){const first=v.end<=count&&!v.gap;rack.insertAdjacentHTML('beforeend',html);if(first&&nearCover&&!term&&performance.now()>=quickUntil&&!history.state?.offset){for(let i=0;i<Math.min(v.end,compactMode?2:6);i++){const jacket=rack.children[i].querySelector('img[data-sleeve]');if(jacket)attachCover(jacket)}}}
+ if(html){const first=v.end<=count&&!v.gap;rack.insertAdjacentHTML('beforeend',html);if(first&&!v.list.dataset.painted&&nearCover&&!term&&performance.now()>=quickUntil&&!history.state?.offset){for(let i=0;i<Math.min(v.end,compactMode?2:6);i++){const jacket=rack.children[i].querySelector('img[data-sleeve]');if(jacket)attachCover(jacket)}v.list.dataset.painted='1'}}
  if(v.gap&&!html&&count){
   const start=Math.max(0,v.gap-36),nodes=[];
   for(let k=start;k<v.gap;k++){
@@ -1711,10 +1759,12 @@ function appendLibrary(v,count=36){
  }
  if(v.end<target||v.gap){
   rack.setAttribute('aria-busy','true');
-  v.frame=requestAnimationFrame(()=>{
+  const moreRows=()=>{
    const busy=performance.now()-lastScroll<90||navigator.scheduling?.isInputPending?.();
-   appendLibrary(v,busy?12:v.end<36?12:24)
-  })
+   appendLibrary(v,busy?8:v.end<36?(compactMode?6:8):24)
+  };
+  if(v.end<=12&&!v.gap)v.frame=requestAnimationFrame(()=>{v.frame=requestAnimationFrame(moreRows)});
+  else v.frame=requestAnimationFrame(moreRows)
  }else rack.removeAttribute('aria-busy')
 }
 function readChoice(key){
@@ -3456,7 +3506,7 @@ document.addEventListener('click',e=>{
  default:change(get(b.dataset.id),action,b.getBoundingClientRect())
  }
 });
-document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement){e.target.hidden=true;e.target.closest('.cover,.spotlight-cover')?.classList.add('error')}},true);
+document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement&&!fetchingCovers.has(e.target)){e.target.hidden=true;e.target.closest('.cover,.spotlight-cover')?.classList.add('error')}},true);
 window.addEventListener('storage',e=>{if((e.key===collectionKey||e.key===null)&&localStorage.getItem(collectionKey)!==lastSaved){state=restore();undo=null;diary.changed();closeRate();;refresh();notice.hidden=true}});
 if('scrollRestoration'in history)history.scrollRestoration='manual';
 function reroute(){if(route!==(location.hash.slice(1)||'today'))render()}
