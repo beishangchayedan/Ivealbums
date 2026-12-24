@@ -63,6 +63,7 @@
       catalogue = Object.create(null);
       var add = function (item) { catalogue[item.id] = item; };
       (window.LISTENING_CATALOG || []).forEach(add);
+      (window.IV_NEW && window.IV_NEW.items || []).forEach(add);
       (window.IVE_MONTHS || []).forEach(function (month) { month.albums.forEach(add); });
     }
     return catalogue[id];
