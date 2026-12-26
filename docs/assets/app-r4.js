@@ -363,7 +363,13 @@ function daily(force=false){
  persist();return x
 }
 // Respect the actual pixel density of each sleeve, independently of network concurrency.
-const compactMode=innerWidth<900||navigator.deviceMemory<=2||!!navigator.connection?.saveData;
+// Visual viewport reads on mobile can force a synchronous layout. Resize is
+// independent of route changes, so sample the viewport before creating a view.
+let viewWidth=window.innerWidth,viewHeight=window.innerHeight;
+window.addEventListener('resize',()=>{
+ viewWidth=window.innerWidth;viewHeight=window.innerHeight
+},{passive:true});
+const compactMode=viewWidth<900||navigator.deviceMemory<=2||!!navigator.connection?.saveData;
 const offlineAssets=typeof window.ivSleeve==='function';
 const pendingCovers=new Set(),localWatch=new Set(),fetchingCovers=new Map(),heldCovers=new Set();
 let typingUntil=0,coverFrame=0,settleCovers=0,quickUntil=0,lastY=scrollY,lastScroll=0,lastTurn=-1000,scanFrame=0;
@@ -381,7 +387,7 @@ function artwork(x,full,img){
  const net=navigator.connection,save=net?.saveData||/^(slow-)?2g$/.test(net?.effectiveType);
  if(save)return full?mid:lite;
  if(!img)return full?fullArt(x):lite;
- const w=jacketWidth.get(img)||(full?300:compactMode?Math.min(240,innerWidth*.44):180);
+ const w=jacketWidth.get(img)||(full?300:compactMode?Math.min(240,viewWidth*.44):180);
  const pixels=w*Math.min(3,window.devicePixelRatio||1);
  if(full&&pixels>370||w>250&&pixels>400)return fullArt(x);
  if(full||pixels>186||w>=160)return mid;
@@ -616,16 +622,23 @@ function asIssue(m){
 }
 function shelfIssues(){
  const local=localBook(),mine=local.mixes.map(asIssue),pins=local.pins.map(byNumber);
- const started=issueBook.filter(z=>!local.pins.includes(z.no)&&amount(z)>0).sort((a,b)=>{
-  const done=z=>Number(amount(z)===z.picks.length),last=z=>Math.max(...z.picks.map(([id])=>heard(get(id))?.date||0));
-  return done(a)-done(b)||last(b)-last(a)
- });
+ const started=[];
+ for(const z of issueBook){
+  if(local.pins.includes(z.no))continue;
+  let n=0,last=0;
+  for(const [id] of z.picks){
+   const play=state.heard[id];
+   if(play){n++;last=Math.max(last,play.date||0)}
+  }
+  if(n)started.push({z,last,done:Number(n===z.picks.length)})
+ }
+ started.sort((a,b)=>a.done-b.done||b.last-a.last);
  return '<section class="myFeatures">'+
  '<div class="sec mixHead"><h2>我的专题<i lang="en">My selections</i></h2><div class="mixActions"><a href="#issues">全部 '+issueBook.length+' 期 '+ink.forward+'</a><button data-act="newMix">＋ 新建专题</button></div></div>'+
  (mine.length?issueCards(mine):'')+
  (pins.length?'<div class="pinnedList">'+issueCards(pins)+'</div>':'')+
- (started.length?'<div class="sec autoProgress"><h2>收听进度<i lang="en">By issue</i></h2></div>'+issueCards(started.slice(0,6))+
- (started.length>6?'<details class="moreProgress"><summary>再看 '+(started.length-6)+' 期</summary>'+issueCards(started.slice(6))+'</details>':''):'')+
+ (started.length?'<div class="sec autoProgress"><h2>收听进度<i lang="en">By issue</i></h2></div>'+issueCards(started.slice(0,6).map(x=>x.z))+
+ (started.length>6?'<details class="moreProgress"><summary>再看 '+(started.length-6)+' 期</summary>'+issueCards(started.slice(6).map(x=>x.z))+'</details>':''):'')+
  (!mine.length&&!pins.length&&!started.length?'<div class="mixFirst"><a href="#issues">＋ 从现有专题中添加</a></div>':'')+'</section>'
 }
 function issueText(z){
@@ -662,7 +675,7 @@ function mlHeader(){
  '<button id="sortOrder" data-act="fold" data-key="sort" aria-haspopup="dialog" aria-expanded="false">'+mlIcon('sort')+'<span></span></button></div></section>'+
  '<div class="mlBody"><div id="facets"><div class="tray" role="group" aria-label="筛选曲库">'+fields.map(k=>'<button type="button" data-act="fold" data-key="'+k+'" aria-haspopup="dialog" aria-expanded="false">'+mlIcon(k)+'<span></span>'+mlIcon('down')+'</button>').join('')+'<button data-act="resetFilters" aria-label="清除筛选" title="清除筛选" class="reset" hidden>'+mlIcon('close')+'<span>清除筛选</span></button></div></div><div id="list"></div></div>'+about();
  const field=page.querySelector('#query');
- if(innerWidth<366)field.placeholder='专辑、歌手、歌曲';
+ if(viewWidth<366)field.placeholder='专辑、歌手、歌曲';
  field.addEventListener('keydown',e=>{
   if(e.isComposing||e.keyCode===229)return;
   if(e.key==='Enter')field.blur();
@@ -1812,7 +1825,34 @@ function myNotes(){
   return '<article><a href="'+href(x)+'" aria-label="查看专辑 '+E(x.n)+'">'+cover(x)+'</a><button data-personal="note" data-id="'+id+'"><time>'+stampDate(at)+'</time><strong>'+E(x.n)+'</strong><p>'+E(text.slice(0,300))+'</p></button></article>'
  }).join('')||'<p>还没有写下听后记。</p>')+'</section>'
 }
-function shelf(){
+// Keep long collections out of the navigation frame. The live list and
+// accessions are the same as in the synchronous path used to restore a scroll.
+let pendingShelf=null;
+function finishShelf(){if(pendingShelf)pendingShelf(true)}
+window.addEventListener('beforeprint',finishShelf,true);
+window.addEventListener('keydown',e=>{
+ if(e.key==='Tab'||(e.ctrlKey||e.metaKey)&&e.key?.toLowerCase()==='f')finishShelf()
+},true);
+function continueShelf(list,shown){
+ const rack=page.querySelector(':scope > .rack');
+ if(!rack)return;
+ const count=Object.keys(state.heard).length,step=viewWidth<=570?10:18;
+ rack.setAttribute('aria-busy','true');
+ function append(all){
+  if(pendingShelf!==append)return;
+  if(!rack.isConnected||page.hidden||route!=='shelf'){pendingShelf=null;return}
+  const last=all?list.length:Math.min(list.length,shown+step);
+  let html='';
+  while(shown<last){html+=block(list[shown],shown,count);shown++}
+  rack.insertAdjacentHTML('beforeend',html);
+  if(shown<list.length)requestAnimationFrame(()=>append(false));
+  else{pendingShelf=null;rack.removeAttribute('aria-busy')}
+ }
+ pendingShelf=append;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>append(false)))
+}
+function shelf(canDefer=false){
+ pendingShelf=null;
  const heardList=records.filter(heard).sort((a,b)=>heard(b).date-heard(a).date);
  accessions=new Map(heardList.map((x,i)=>[x.id,heardList.length-i]));
  const wishes=records.filter(wished),rated=records.filter(x=>points(x)!==undefined),count=Object.keys(state.likes).length;
@@ -1829,14 +1869,17 @@ function shelf(){
  const sortBox=list.length>1&&['done','rated','wish'].includes(shelfMode)?'<label class="sortShelf"><select id="shelfOrder" aria-label="唱片排序">'+
  [['recent',shelfMode==='rated'?'最近评分':shelfMode==='wish'?'最近想听':'最近听过'],['high','评分从高到低'],['low','评分从低到高']].map(([k,t])=>'<option value="'+k+'"'+(shelfOrder===k?' selected':'')+'>'+t+'</option>').join('')+'</select></label>':'';
  const empty=shelfMode==='done'?'听过的站内唱片会放在这里。':shelfMode==='rated'?'给一张唱片打分，它就会出现在这里。':'想留到以后听的唱片，可以放在这里。';
+ const batch=canDefer&&['done','wish','rated'].includes(shelfMode)&&list.length>36?
+  (viewWidth<=570?10:18):list.length;
  const summary=heardList.length?'已听 '+heardList.length+' 张'+(wishes.length?'　想听 '+wishes.length+' 张':''):wishes.length?'想听 '+wishes.length+' 张':'';
  page.innerHTML='<section id="privateShelf"><div class="sectionTop collectionHead"><div class="shelfTitle"><div class="kicker">My collection</div><h1>我的唱片集</h1>'+
  (summary?'<p class="dim">'+summary+'</p>':'')+'</div>'+shelfCovers()+'<div class="pvHeroActions"></div></div>'+
  '<div class="pvPrivateBody"></div><div class="pvReceipts"></div></section>'+
  '<h2 class="ivPublicLabel">站内收藏</h2><div class="filter myFilter">'+tabs.map(([mode,title,n])=>'<button data-act="shelf" data-mode="'+mode+'" aria-pressed="'+(shelfMode===mode)+'">'+title+(n===null?'':' <small>'+n+'</small>')+'</button>').join('')+sortBox+'</div>'+
- (shelfMode==='liked'?myTracks():shelfMode==='notes'?myNotes():list.length?grid(list):'<div class="empty emptyShelf ivNewShelfEmpty"><p>'+empty+'</p><a class="cta" href="#library">去选唱片 →</a></div>')+
+ (shelfMode==='liked'?myTracks():shelfMode==='notes'?myNotes():list.length?grid(batch===list.length?list:list.slice(0,batch)):'<div class="empty emptyShelf ivNewShelfEmpty"><p>'+empty+'</p><a class="cta" href="#library">去选唱片 →</a></div>')+
  shelfIssues()+safetyPanel()+about();
-  window.PersonalUI?.refresh();
+ if(batch<list.length)continueShelf(list,batch);
+ window.PersonalUI?.refresh();
  const select=document.getElementById('shelfOrder');
  if(select)select.onchange=()=>{shelfOrder=select.value;shelf();document.getElementById('shelfOrder')?.focus({preventScroll:true})}
 }
@@ -2389,6 +2432,22 @@ function detail(x){
  (t?trackServices(x)+t:'<p>正在核对发行版本。</p>')+'<div class="endRecord">'+status(x)+'<a href="#shelf">我的唱片集 →</a></div>'+entry+'</section>'+(x.month?monthEssay(x):axisCard(x)+essay(x))+
  themeHeading(x)+recommended(x)+about();drawRelease(x,head,body);
 }
+// The short table of contents is the exact prefix of data/history.js.
+// It is usable while the 575 records load. Replace the entire view if a
+// later history file changes the index or if the user enters a chapter first.
+const bookIntro="\n<header class=\"hero\"><div class=\"folio\">THE ART OF LISTENING　·　1955 — 2025</div><h1>时间的 <em>B</em> 面</h1><p class=\"subtitle\">从孟菲斯的太阳录音棚到北京的 School 酒吧。</p></header>\n<div class=\"container\" id=\"main-content\">\n<section class=\"stats\" aria-label=\"站点统计\">\n<div class=\"si\"><div class=\"n g\">575</div><div class=\"l\">章节选录</div></div>\n<div class=\"si\"><div class=\"n\">14</div><div class=\"l\">篇章</div></div>\n<div class=\"si\"><div class=\"n g\">1955&rarr;2025</div><div class=\"l\">时间跨越</div></div>\n<div class=\"si\"><div class=\"n\">20+</div><div class=\"l\">音乐流派</div></div>\n</section>\n<nav class=\"nav-wrap\" aria-label=\"章节目录\">\n<div class=\"nav-grid\">\n<a href=\"#s1\"><span class=\"nav-num\">I</span> 摇滚创世纪 &middot; The Birth of Rock</a>\n<a href=\"#s2\"><span class=\"nav-num\">II</span> 专辑艺术的觉醒 &middot; The Album as Art</a>\n<a href=\"#s3\"><span class=\"nav-num\">III</span> 影像与奇观 &middot; The Image Era</a>\n<a href=\"#s4\"><span class=\"nav-num\">IV</span> 真实的重量 &middot; The Last Analog Decade</a>\n<a href=\"#s5\"><span class=\"nav-num\">V</span> 数字裂痕 &middot; The Digital Rupture</a>\n<a href=\"#s6\"><span class=\"nav-num\">VI</span> 单曲时代的专辑 &middot; Streaming Paradox</a>\n<a href=\"#s7\"><span class=\"nav-num\">VII</span> 隔离时期的歌声 &middot; Music in Isolation</a>\n<a href=\"#s8\"><span class=\"nav-num\">VIII</span> 即兴的哲学 &middot; The Philosophy of Improvisation</a>\n<a href=\"#s9\"><span class=\"nav-num\">IX</span> 机器作为乐器 &middot; The Machine as Instrument</a>\n<a href=\"#s10\"><span class=\"nav-num\">X</span> 亲密的与手工的 &middot; The Intimate and the Handmade</a>\n<a href=\"#s11\"><span class=\"nav-num\">XI</span> 身体的智慧 &middot; The Body Speaks</a>\n<a href=\"#s12\"><span class=\"nav-num\">XII</span> 翻译即创造 &middot; Translation as Creation</a>\n<a href=\"#s13\"><span class=\"nav-num\">XIII</span> 全球与地方 &middot; The Global and the Local</a>\n<a href=\"#s14\"><span class=\"nav-num\">XIV</span> 我们自己的声音 &middot; A Voice of Our Own</a>\n</div>\n</nav>";
+function installBook(markup){
+ const slot=book.querySelector('[data-book-body]');
+ if(!slot||!markup.startsWith(bookIntro)){book.innerHTML=markup;return}
+ const tail=document.createElement('div');
+ tail.innerHTML='<div>'+markup.slice(bookIntro.length);
+ const chapters=tail.firstElementChild;
+ const fragment=document.createDocumentFragment();
+ while(chapters.firstChild)fragment.appendChild(chapters.firstChild);
+ slot.parentNode.replaceChild(fragment,slot);
+ chapters.remove();
+ while(tail.firstChild)book.appendChild(tail.firstChild)
+}
 function buildBook(html){
  const batches=[];
  function mark(parent){
@@ -2402,12 +2461,12 @@ function buildBook(html){
   })
  }
  if(!window.IntersectionObserver||!window.CSS?.supports?.('content-visibility','auto')){
-  book.innerHTML=html;mark(book);return
+  installBook(html);mark(book);return
  }
- book.innerHTML=html.replace(/(<article class="ag" style="--rows:\d+">)([\s\S]*?)<\/article>/g,(_,tag,body)=>{
+ installBook(html.replace(/(<article class="ag" style="--rows:\d+">)([\s\S]*?)<\/article>/g,(_,tag,body)=>{
   const i=batches.push(body)-1;
   return tag.slice(0,-1)+' data-stack="'+i+'"></article>'
- });
+ }));
  const slots=book.querySelectorAll('[data-stack]');
  if(!slots.length){mark(book);return}
  const queue=new Set();
@@ -2472,7 +2531,7 @@ function buildBook(html){
  bookWarm=()=>{if(!scheduled&&queue.size){scheduled=true;requestAnimationFrame(pump)}later(900)};
  bookPause=()=>{clearTimeout(timer);timer=0;if(window.cancelIdleCallback)cancelIdleCallback(workId);else clearTimeout(workId);idle=false;workId=0}
 }
-let historyMarks,bookWarm,bookPause;
+let historyMarks,markedListens,bookWarm,bookPause;
 function archive(){
  if(!archiveReady){
   buildBook(window.IVE_BOOK);
@@ -2480,12 +2539,15 @@ function archive(){
   if(!nearCover)scanArt();
   historyMarks=book.getElementsByClassName('oldmark');
   archiveReady=true
- }else{
+ }else if(markedListens!==state.heard){
+  // Every edit replaces the listening map. Newly materialized rows are
+  // marked by buildBook, so unchanged revisits need no 575-button scan.
   for(const b of historyMarks){
    const mark=heard(get(b.dataset.id))?'✓ 已听':'听完了';
    if(b.textContent!==mark)b.textContent=mark
   }
  }
+ markedListens=state.heard;
  if(bookWarm)bookWarm()
 }
 
@@ -2921,6 +2983,41 @@ function createFlow(){
  let last=-Infinity,epoch=0,revealAt=0;
 
  let pending=null,near=null,task=0,job=0;
+ // On first visit, split expensive text shaping across the existing entrance.
+ // Expose everything immediately on interaction, interruption, or printing.
+ const settledViews=new Set();
+ let staged=null,turn=0;
+ function finishStage(){
+  if(turn)cancelAnimationFrame(turn);
+  turn=0;
+  if(staged)for(const node of staged)node.removeAttribute('data-iv-stage');
+  staged=null
+ }
+ function stageView(view,root,small){
+  if(settledViews.has(view)||!window.CSS?.supports?.('content-visibility','hidden'))return;
+  const selectors={
+   archive:['.nav-grid a:nth-child(-n+6)','.nav-grid a:nth-child(n+7)'],
+   guide:['.itIndex>.itSpread:nth-child(-n+2)',small?'':'.itIndex>.itSpread:nth-child(n+3):nth-child(-n+4)'],
+   library:['#list .rack>.record:nth-child(-n+6)',small?'':'#list .rack>.record:nth-child(n+7):nth-child(-n+12)'],
+   shelf:['.myFeatures,.savePanel']
+  }[view];
+  if(!selectors)return;
+  const batches=selectors.filter(Boolean).map(s=>Array.from(root.querySelectorAll(s))).filter(g=>g.length);
+  if(!batches.length)return;
+  finishStage();
+  const items=staged=new Set();
+  for(const group of batches)for(const node of group){
+   if(!node.hasAttribute('data-sleep')){node.setAttribute('data-iv-stage','');items.add(node)}
+  }
+  function reveal(){
+   if(staged!==items)return;
+   for(const node of batches.shift())if(items.delete(node))node.removeAttribute('data-iv-stage');
+   if(batches.length&&items.size)turn=requestAnimationFrame(reveal);
+   else{turn=0;staged=null;settledViews.add(view)}
+  }
+  turn=requestAnimationFrame(()=>{if(staged===items)turn=requestAnimationFrame(reveal)})
+ }
+ window.addEventListener('beforeprint',finishStage,true);
  function release(){
   if(!pending)return;
   clearTimeout(task);
@@ -2933,12 +3030,12 @@ function createFlow(){
  function prepare(view){
   if(!window.IntersectionObserver||!window.CSS?.supports?.('content-visibility','auto'))return;
   const targets={
-   library:'#list .rack>.record:nth-child(n+13):nth-child(-n+36)',
-   guide:'.itIndex .itSpread:nth-child(n+5)',
+   library:viewWidth<=570?'#list .rack>.record:nth-child(n+5):nth-child(-n+36)':'#list .rack>.record:nth-child(n+13):nth-child(-n+36)',
+   guide:viewWidth<=760?'.itIndex .itSpread:nth-child(n+3)':'.itIndex .itSpread:nth-child(n+5)',
    album:'.tracklist .song:nth-child(n+10):nth-child(-n+65),#axisCard,#review',
    archive:'.chapter .sec-hd,.chapter .spotlight'
   };
-  if(!targets[view]||innerHeight>960)return;
+  if(!targets[view]||viewHeight>960)return;
   release();
   const root=view==='archive'?book:page;
   const items=new Set(root.querySelectorAll(targets[view]));
@@ -2977,6 +3074,7 @@ function createFlow(){
  window.addEventListener('click',e=>{if(pending&&e.target.closest?.('[data-act="toScore"],[data-act="read"],[data-act="toTracks"],[data-act="more"],[data-act="all"]'))release()},true);
 
  function stop(){
+  finishStage();
   ++epoch;
   for(const a of active)a.cancel();
   active.clear()
@@ -2995,9 +3093,9 @@ function createFlow(){
  function play(token,view,stage='all'){
   if(!token||token!==epoch||document.hidden||reduced?.matches)return;
   if(stage!=='tracks')revealAt=performance.now();
-  if(stage!=='pending')prepare(view);
-  const root=view==='archive'?book:page,w=window.innerWidth,small=w<=760;
+  const root=view==='archive'?book:page,w=viewWidth,small=w<=760;
   const covers=w<=570?2:small?3:w<=1000?4:6;
+  if(stage==='all')stageView(view,root,small);
   const issues=w<=600?1:w<=1060?2:3;
   function lift(el,rank){
    if(!el||!el.animate)return;
@@ -3067,7 +3165,7 @@ function createFlow(){
    }
   }catch(e){stop()}
  }
- return {begin,play}
+ return {begin,prepare,play}
 }
 function createPrism(){
  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -3153,7 +3251,7 @@ function createPrism(){
   if(!current)return;
   const end=navBoxes.get(current);if(!end)return;
   const x=start.left-end.left;
-  if(Math.abs(x)<1||Math.abs(x)>Math.min(innerWidth*.6,460))return;
+  if(Math.abs(x)<1||Math.abs(x)>Math.min(viewWidth*.6,460))return;
   const bar=current.closest('nav');
   bar.style.setProperty('--slide-x',x+'px');
   bar.style.setProperty('--slide-scale',String(start.width/end.width));
@@ -3237,6 +3335,11 @@ const prism=createPrism();
 const flow=createFlow();
 let renderTicket=0;
 function pageFailed(move){
+ const part=route==='archive'&&book.querySelector('[data-book-body]');
+ if(part){
+  part.innerHTML='<div class="ivPending" role="alert">唱片史暂时没加载出来　<button type="button">重新加载</button></div>';
+  part.querySelector('button').onclick=()=>render(move);return
+ }
  const album=route.split('/')[0]==='album'&&get(route.split('/')[1]);
  book.hidden=true;page.hidden=false;
  // Keep the cover, album-level player links and Back available during failures.
@@ -3251,9 +3354,9 @@ function render(move=true,back=false,entry=0,stage){
 }
 function renderView(move=true,back,entry,stage){
  const arriving=location.hash.slice(1)||'today';
+ const topBefore=move&&window.scrollY;
  if(route!==arriving){try{prism.begin(arriving,back,move&&!trailJump)}catch(e){}}
  if(route!==arriving)entry=flow.begin(move&&!back&&!history.state?.offset&&!trailJump&&!location.hash.includes('/track/'));
- const topBefore=move&&window.scrollY;
  mlDismiss(true);
  if(route!==(location.hash.slice(1)||'today')){
   releaseMusicUI();closeRate();useBrowser(location.hash.slice(1).split('/')[0]);
@@ -3281,15 +3384,21 @@ function renderView(move=true,back,entry,stage){
  activeTheme='';group=period=tag=chapter=sourceFilter=term=fold='';filter='all';display=36;
  }
  if(sections.length){
-  book.hidden=true;page.hidden=false;
+  const indexOnly=v==='archive'&&!history.state?.offset;
+  book.hidden=!indexOnly;page.hidden=indexOnly;
   const x=v==='album'?get(id):null;
   const label=x?'正在加载曲目…':old?'正在加载唱片史…':'正在加载喜欢的单曲…';
 
-  const waitingHead=x?.added?extraAlbum(x,'',true):(x?albumHead(x,true):'');
-  page.innerHTML=waitingHead+'<div data-waiting="'+(x?E(x.id):'')+'" role="status"><div class="ivPending">'+label+'　<a href="#today">回到今日</a></div></div>';
-  if(move)scrollTo(0,0);
-  if(x)flow.play(entry,'album','pending');
-  if(x)prism.after(v);
+  if(indexOnly){
+   book.innerHTML=bookIntro+'<div data-book-body role="status"><div class="ivPending">'+label+'</div></div></div>';
+   if(entry)flow.play(entry,v)
+  }else{
+   const waitingHead=x?.added?extraAlbum(x,'',true):(x?albumHead(x,true):'');
+   page.innerHTML=waitingHead+'<div data-waiting="'+(x?E(x.id):'')+'" role="status"><div class="ivPending">'+label+'　<a href="#today">回到今日</a></div></div>';
+   if(x)flow.play(entry,'album','pending')
+  }
+  if(move&&(topBefore||history.state?.offset))scrollTo(0,0);
+  if(x||indexOnly)prism.after(v);
 
   const wait=sections.map(name=>ensurePart(name).catch(err=>{
    if(compactMode||!current()||err.timedOut||!name.startsWith('sets/'))throw err;
@@ -3300,7 +3409,9 @@ function renderView(move=true,back,entry,stage){
   Promise.all(wait).then(()=>{
    if(!current())return;
    if(partsFor(v,id).length){pageFailed(move);return}
-   render(move,back,entry,x?'tracks':'all')
+   if(indexOnly){
+    try{archive();flow.prepare(v)}catch(e){console.error(e);pageFailed(move)}
+   }else render(move,back,entry,x?'tracks':'all')
   },()=>{if(current())pageFailed(move)});
   return
  }
@@ -3315,12 +3426,14 @@ function renderView(move=true,back,entry,stage){
  }
  else if(v==='album')detail(get(id));
  else if(v==='library'||v==='search')library(v==='search'&&move);
- else if(v==='shelf')shelf();
+ else if(v==='shelf')shelf(move&&!history.state?.offset);
  else if(v==='monthly')monthPage(id);
  else if(v==='issue')issue(+id);
  else if(v==='mix')issue(0,id);
  else if(v==='issues')allIssues();
  else home();
+ // Defer offscreen layout even when a quick tap interrupts the entrance.
+ if(move&&!history.state?.offset&&!route.includes('/track/'))flow.prepare(v);
  if(entry)flow.play(entry,v,stage);
  if(move){
   if(/^s\d+$/.test(v)&&history.state?.offset==null)alignChapter(v);
@@ -3383,7 +3496,7 @@ function go(dest){
   }
  }
  if(dest==='#'+route){
-  if(page.querySelector('[role="alert"]'))render();
+  if((route==='archive'?book:page).querySelector('[role="alert"]'))render();
   else if(scrollY)scrollTo(0,0);
   return
  }

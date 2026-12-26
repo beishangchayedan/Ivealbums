@@ -3730,3 +3730,19 @@ html[data-theme=mist] #page .axisCard{--paper:#f6f3eb;--ink:#242019;--iv-gold:#9
 html[data-theme=mist] :focus-visible{outline-color:var(--iv-gold)}
 @media(max-width:760px){html[data-theme=mist] header.bar nav{background:var(--ia-pearl);box-shadow:var(--ia-edge)}}
 @media(max-height:450px){#appearanceMenu{max-height:calc(100vh - 90px);overflow:auto;overscroll-behavior:contain}}
+
+/* The history colophon follows all 575 records. Keep its text out of
+   the first layout; let the browser size it as the reader approaches. */
+@media screen{
+ #book > .footer{content-visibility:auto;contain-intrinsic-block-size:auto 260px}
+}
+@media screen and (max-width:760px){
+ #book > .footer{contain-intrinsic-block-size:auto 360px}
+}
+
+@media screen{
+ #book .nav-grid a[data-iv-stage],#page [data-iv-stage]{content-visibility:hidden!important;visibility:hidden}
+ #page .itSpread[data-iv-stage]{contain-intrinsic-block-size:auto 222px}
+ #page .record[data-iv-stage]{contain-intrinsic-block-size:auto 338px}
+ #page .myFeatures[data-iv-stage]{contain-intrinsic-block-size:auto 120px}
+}
